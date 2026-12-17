@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Zipto</title>
+  <link rel="stylesheet" href="shell.css">
+</head>
+<body>
+  <header class="titlebar" data-tauri-drag-region>
+    <button class="brand" id="home" data-tip="Home"><img src="logo.png" alt="Zipto" width="20" height="20" draggable="false"></button>
+    <div class="tabs">
+      <button class="tab" data-history="back" data-tip="Back" data-icon="back"></button>
+      <button class="tab" data-history="forward" data-tip="Forward" data-icon="forward"></button>
+      <button class="tab" data-history="reload" data-tip="Reload" data-icon="reload"></button>
+    </div>
+    <div class="title" data-tauri-drag-region><span id="title" data-tauri-drag-region>Zipto</span></div>
+    <button class="tab" id="settings" data-tip="Settings" data-icon="settings"></button>
+    <button class="tab" id="fullscreen" data-tip="Full screen (F11)" data-icon="fullscreen"></button>
+    <div class="caption">
+      <button class="caption-btn" id="minimize" aria-label="Minimize" data-icon="minimize"></button>
+      <button class="caption-btn" id="maximize" aria-label="Maximize" data-icon="maximize"></button>
+      <button class="caption-btn close" id="close" aria-label="Close" data-icon="close"></button>
+    </div>
+    <div class="progress" id="progress"></div>
+  </header>
+
+  <main class="stage">
+    <img src="logo.png" alt="" width="32" height="32">
+    <span>Connecting to Zipto</span>
+  </main>
+
+  <div class="tip" id="tip"></div>
+
+  <script src="shell.js"></script>
+</body>
+</html>

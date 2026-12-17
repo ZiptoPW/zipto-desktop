@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Zipto menu</title>
+  <link rel="stylesheet" href="menu.css">
+</head>
+<body>
+  <div class="dropdown" id="dropdown">
+    <button class="item" data-action="reload" data-icon="reload"><span>Reload</span><kbd>F5</kbd></button>
+    <button class="item" data-action="browser" data-icon="external"><span>Open in browser</span></button>
+    <div class="item static" data-icon="zoom">
+      <span>Zoom</span>
+      <div class="stepper">
+        <button class="step" data-action="zoom_out" aria-label="Zoom out" data-icon="minus"></button>
+        <button class="step value" data-action="zoom_reset" id="zoom">100%</button>
+        <button class="step" data-action="zoom_in" aria-label="Zoom in" data-icon="plus"></button>
+      </div>
+    </div>
+    <div class="separator"></div>
+    <button class="item" data-action="discord" data-icon="discord" role="switch" id="discord-row">
+      <span>Discord status</span>
+      <span class="switch" id="discord-switch"><span class="thumb"></span></span>
+    </button>
+    <div class="separator"></div>
+    <button class="item" data-action="cache" data-icon="trash"><span>Clear cache</span></button>
+    <button class="item danger" data-action="logout" data-icon="logout"><span>Log out</span></button>
+    <div class="footer" id="version">Zipto Desktop</div>
+  </div>
+  <script src="menu.js"></script>
+</body>
+</html>

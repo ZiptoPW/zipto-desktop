@@ -1,0 +1,16 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "zipto-remote",
+  "description": "Lets the zipto.pw pages call the desktop bridge commands.",
+  "webviews": ["content"],
+  "remote": {
+    "urls": ["https://zipto.pw/*", "https://*.zipto.pw/*", "http://localhost:*/*"]
+  },
+  "permissions": [
+    "allow-set-page",
+    "allow-set-theme",
+    "allow-set-client-presence",
+    "allow-open-external",
+    "allow-toggle-fullscreen"
+  ]
+}

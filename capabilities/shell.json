@@ -1,0 +1,19 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "zipto-shell",
+  "description": "The bundled shell: title bar, sidebar and window controls.",
+  "webviews": ["shell"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-minimize",
+    "core:window:allow-toggle-maximize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "core:window:allow-start-resize-dragging",
+    "allow-toggle-fullscreen",
+    "allow-shell-info",
+    "allow-shell-home",
+    "allow-shell-history",
+    "allow-shell-settings-menu"
+  ]
+}
