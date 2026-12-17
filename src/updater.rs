@@ -5,7 +5,7 @@ use tauri::{AppHandle, Emitter, Manager};
 use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK: Duration = Duration::from_secs(8);
-const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
+const RECHECK: Duration = Duration::from_secs(30 * 60);
 const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(60);
 
 pub struct Pending(Mutex<Option<Update>>);

@@ -7,6 +7,7 @@ fn main() {
             "toggle_fullscreen",
             "shell_info",
             "shell_home",
+            "shell_update",
             "set_theme",
             "shell_history",
             "shell_settings_menu",

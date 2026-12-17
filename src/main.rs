@@ -69,6 +69,7 @@ struct ShellInfo {
     state: ContentState,
     fullscreen: bool,
     maximized: bool,
+    update: Option<String>,
 }
 
 fn dev_override(key: &str) -> Option<String> {
@@ -262,6 +263,7 @@ fn shell_info(app: AppHandle, content: State<'_, Content>) -> ShellInfo {
         state: content.0.lock().map(|s| s.clone()).unwrap_or_default(),
         fullscreen: flag(tauri::Window::is_fullscreen) && !fullscreen::revealed(),
         maximized: flag(tauri::Window::is_maximized),
+        update: updater::version(&app),
     }
 }
 
@@ -288,6 +290,11 @@ pub fn current_theme(app: &AppHandle) -> BTreeMap<String, String> {
         .lock()
         .map(|s| s.theme.clone())
         .unwrap_or_default()
+}
+
+#[tauri::command]
+fn shell_update(app: AppHandle) {
+    updater::install(&app);
 }
 
 #[tauri::command]
@@ -329,6 +336,7 @@ fn main() {
             shell_info,
             shell_history,
             shell_home,
+            shell_update,
             shell_settings_menu,
             menu::menu_state,
             menu::menu_action,
