@@ -14,6 +14,7 @@ fn main() {
             "menu_action",
             "menu_close",
             "menu_size",
+            "menu_stats",
         ]),
     ))
     .expect("failed to run tauri build");

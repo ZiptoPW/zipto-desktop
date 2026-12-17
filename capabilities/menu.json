@@ -10,6 +10,7 @@
     "allow-menu-state",
     "allow-menu-action",
     "allow-menu-close",
-    "allow-menu-size"
+    "allow-menu-size",
+    "allow-menu-stats"
   ]
 }

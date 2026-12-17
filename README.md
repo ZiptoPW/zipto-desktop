@@ -1,5 +1,7 @@
 # Zipto Desktop
 
+![Zipto Desktop](.github/social-preview.png)
+
 Rust (Tauri v2) desktop app. One window loads https://zipto.pw, so the website and the client (the `/client` page) run together. Adds Discord Rich Presence.
 
 ## Layout

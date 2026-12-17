@@ -3,10 +3,12 @@
 mod autofill;
 mod browser_data;
 mod discord_launch;
+mod frames;
 mod layout;
 mod menu;
 mod presence;
 mod settings;
+mod stats;
 mod tray;
 mod updater;
 
@@ -151,11 +153,11 @@ pub fn open_outside(app: &AppHandle, url: &Url) -> bool {
     app.opener().open_url(url.as_str(), None::<&str>).is_ok()
 }
 
-fn is_internal_scheme(url: &Url) -> bool {
+pub(crate) fn is_internal_scheme(url: &Url) -> bool {
     matches!(url.scheme(), "about" | "blob")
 }
 
-fn stays_in_app(url: &Url, home: &Url) -> bool {
+pub(crate) fn stays_in_app(url: &Url, home: &Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
         return false;
     }
@@ -321,6 +323,7 @@ fn main() {
         .manage(Home(home.clone()))
         .manage(Content(Mutex::new(ContentState::default())))
         .manage(PendingJoin(Mutex::new(None)))
+        .manage(stats::Stats::new())
         .invoke_handler(tauri::generate_handler![
             set_page,
             set_theme,
@@ -334,7 +337,8 @@ fn main() {
             menu::menu_state,
             menu::menu_action,
             menu::menu_close,
-            menu::menu_size
+            menu::menu_size,
+            stats::menu_stats
         ])
         .setup(move |app| {
             let saved = settings::load(app.handle());
@@ -394,6 +398,7 @@ fn main() {
             let (x, y, w, h) = layout::content_bounds(size.width, size.height, true);
             let content = window.add_child(content, LogicalPosition::new(x, y), LogicalSize::new(w, h))?;
             autofill::enable(&content);
+            frames::guard(&content, app.handle().clone(), home.clone());
             if (saved.zoom - 1.0).abs() > f64::EPSILON {
                 let _ = content.set_zoom(saved.zoom);
             }

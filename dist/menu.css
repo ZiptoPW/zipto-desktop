@@ -264,3 +264,44 @@ kbd {
   color: var(--primary);
   text-decoration: underline;
 }
+
+.chevron {
+  width: 7px;
+  height: 7px;
+  border-right: 1.5px solid var(--muted-foreground);
+  border-bottom: 1.5px solid var(--muted-foreground);
+  transform: rotate(-45deg);
+  transition: transform 0.15s ease;
+}
+
+#stats-toggle.open .chevron {
+  transform: rotate(45deg);
+}
+
+.stats {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0 14px 6px;
+  padding: 8px 10px;
+  border-radius: 5px;
+  background: var(--input);
+  font-size: 11px;
+}
+
+.stats[hidden] {
+  display: none;
+}
+
+.stats dt {
+  color: var(--muted-foreground);
+}
+
+.stats dd {
+  margin: 0;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
