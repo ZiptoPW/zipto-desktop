@@ -97,8 +97,21 @@ async fn pick_folder(app: AppHandle) -> Option<String> {
     Some(path.display().to_string())
 }
 
+static BUSY: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+fn claim() -> bool {
+    !BUSY.swap(true, std::sync::atomic::Ordering::SeqCst)
+}
+
+fn release() {
+    BUSY.store(false, std::sync::atomic::Ordering::SeqCst);
+}
+
 #[tauri::command]
 fn start_install(desktop: bool, start_menu: bool, app: AppHandle) {
+    if !claim() {
+        return;
+    }
     let dir = app.state::<Mode>().dir.lock().map(|d| d.clone()).unwrap_or_default();
     std::thread::spawn(move || {
         let mut done = Vec::new();
@@ -116,11 +129,15 @@ fn start_install(desktop: bool, start_menu: bool, app: AppHandle) {
                 let _ = app.emit("setup-failed", Failure { message });
             }
         }
+        release();
     });
 }
 
 #[tauri::command]
 fn start_uninstall(app: AppHandle) {
+    if !claim() {
+        return;
+    }
     std::thread::spawn(move || {
         let mut done = Vec::new();
         match install::uninstall(|percent, step| emit_step(&app, percent, step, &mut done)) {
@@ -132,6 +149,7 @@ fn start_uninstall(app: AppHandle) {
                 let _ = app.emit("setup-failed", Failure { message });
             }
         }
+        release();
     });
 }
 
@@ -150,18 +168,15 @@ fn main() {
 
     if args.silent && !args.uninstall {
         let options = Options::update();
-        if let Ok(exe) = install::install(APP_BYTES, VERSION, &options, |_, _| {}) {
-            if args.restart {
-                install::launch(&exe, &args.app_args);
-            }
+        let exe = install::install(APP_BYTES, VERSION, &options, |_, _| {}).unwrap_or_else(|_| options.dir.join("Zipto.exe"));
+        if args.restart && exe.exists() {
+            install::launch(&exe, &args.app_args);
         }
         return;
     }
 
-    if args.uninstall && !install::running_from_temp() {
-        if install::relaunch_from_temp() {
-            return;
-        }
+    if args.uninstall && !install::running_from_temp() && install::relaunch_from_temp() {
+        return;
     }
 
     tauri::Builder::default()

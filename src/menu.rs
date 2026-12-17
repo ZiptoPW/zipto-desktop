@@ -123,7 +123,7 @@ fn run(app: &AppHandle, name: &str) -> bool {
         }
         "browser" => {
             if let Some(url) = content.and_then(|c| c.url().ok()) {
-                let _ = app.opener().open_url(url.as_str(), None::<&str>);
+                crate::open_outside(app, &url);
             }
             true
         }

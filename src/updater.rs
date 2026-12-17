@@ -6,6 +6,7 @@ use tauri_plugin_updater::{Update, UpdaterExt};
 
 const FIRST_CHECK: Duration = Duration::from_secs(8);
 const RECHECK: Duration = Duration::from_secs(6 * 60 * 60);
+const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(60);
 
 pub struct Pending(Mutex<Option<Update>>);
 
@@ -18,9 +19,12 @@ pub fn start(app: &AppHandle) {
     if !supported() || cfg!(debug_assertions) {
         return;
     }
-    let app = app.clone();
+    watch(app.clone(), FIRST_CHECK);
+}
+
+fn watch(app: AppHandle, delay: Duration) {
     std::thread::spawn(move || {
-        std::thread::sleep(FIRST_CHECK);
+        std::thread::sleep(delay);
         loop {
             if let Some(update) = tauri::async_runtime::block_on(check(&app)) {
                 let version = update.version.clone();
@@ -55,6 +59,7 @@ pub fn install(app: &AppHandle) {
             Ok(()) => app.restart(),
             Err(_) => {
                 let _ = app.emit("update-failed", ());
+                watch(app, RETRY_AFTER_FAILURE);
             }
         }
     });

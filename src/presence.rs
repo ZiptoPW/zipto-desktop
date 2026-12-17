@@ -228,6 +228,8 @@ struct Ipc {
 impl Ipc {
     fn connect(client_id: &str) -> Option<Self> {
         let pipe = open_pipe()?;
+        #[cfg(unix)]
+        pipe.set_read_timeout(Some(Duration::from_secs(2))).ok()?;
         let mut ipc = Self { pipe, nonce: 0 };
         ipc.write(OP_HANDSHAKE, &json!({ "v": 1, "client_id": client_id })).ok()?;
         let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
@@ -316,15 +318,27 @@ fn available(pipe: &Pipe) -> std::io::Result<u32> {
 
 #[cfg(unix)]
 fn available(pipe: &Pipe) -> std::io::Result<u32> {
+    use std::os::fd::AsRawFd;
+
     let mut header = [0u8; 8];
-    pipe.set_nonblocking(true)?;
-    let peeked = pipe.peek(&mut header);
-    pipe.set_nonblocking(false)?;
+    let peeked = unsafe {
+        libc::recv(
+            pipe.as_raw_fd(),
+            header.as_mut_ptr().cast(),
+            header.len(),
+            libc::MSG_PEEK | libc::MSG_DONTWAIT,
+        )
+    };
     match peeked {
-        Ok(0) => Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
-        Ok(n) => Ok(n as u32),
-        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(0),
-        Err(e) => Err(e),
+        0 => Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
+        n if n > 0 => Ok(n as u32),
+        _ => {
+            let error = std::io::Error::last_os_error();
+            match error.kind() {
+                std::io::ErrorKind::WouldBlock | std::io::ErrorKind::Interrupted => Ok(0),
+                _ => Err(error),
+            }
+        }
     }
 }
 

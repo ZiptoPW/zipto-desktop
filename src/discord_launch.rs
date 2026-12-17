@@ -50,16 +50,37 @@ pub fn register(client_id: &str) {
     let file = format!("{scheme}.desktop");
     let entry = format!(
         "[Desktop Entry]\nName=Zipto\nExec=\"{}\" %u\nType=Application\nNoDisplay=true\nCategories=Game;\nMimeType=x-scheme-handler/{scheme};\n",
-        exe.replace('"', "\\\"")
+        desktop_quote(&exe)
     );
     if std::fs::write(dir.join(&file), entry).is_err() {
         return;
     }
-    let _ = std::process::Command::new("xdg-mime")
-        .args(["default", &file, &format!("x-scheme-handler/{scheme}")])
-        .stdout(std::process::Stdio::null())
-        .stderr(std::process::Stdio::null())
-        .status();
+    let mime = format!("x-scheme-handler/{scheme}");
+    std::thread::spawn(move || {
+        let _ = std::process::Command::new("xdg-mime")
+            .args(["default", &file, &mime])
+            .stdout(std::process::Stdio::null())
+            .stderr(std::process::Stdio::null())
+            .status();
+    });
+}
+
+#[cfg(target_os = "linux")]
+fn desktop_quote(value: &str) -> String {
+    let mut out = String::new();
+    for c in value.chars() {
+        match c {
+            '"' | '`' | '$' => {
+                out.push_str("\\\\");
+                out.push(c);
+            }
+            '\\' => out.push_str("\\\\\\\\"),
+            '%' => out.push_str("%%"),
+            '\n' | '\r' => {}
+            _ => out.push(c),
+        }
+    }
+    out
 }
 
 #[cfg(not(any(windows, target_os = "linux")))]

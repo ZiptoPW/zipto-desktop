@@ -79,7 +79,7 @@ fn retry<T>(mut action: impl FnMut() -> std::io::Result<T>) -> std::io::Result<T
 
 fn locked(error: std::io::Error) -> String {
     match error.kind() {
-        std::io::ErrorKind::PermissionDenied => "Zipto is still open. Close it and try again.".into(),
+        std::io::ErrorKind::PermissionDenied => "Zipto could not write there. If Zipto is open, close it and try again.".into(),
         _ => format!("Could not write the Zipto files: {error}"),
     }
 }
@@ -122,7 +122,7 @@ pub fn install(bytes: &[u8], version: &str, options: &Options, mut progress: imp
     }
 
     progress(85, Step::Register);
-    let size_kb = (bytes.len() as u32 + 1023) / 1024 * 2;
+    let size_kb = (bytes.len() as u32).div_ceil(1024) * 2;
     let quoted_uninstaller = format!("\"{}\"", uninstaller.display());
     registry::write_str(UNINSTALL_KEY, "DisplayName", APP_NAME);
     registry::write_str(UNINSTALL_KEY, "DisplayVersion", version);
@@ -130,7 +130,6 @@ pub fn install(bytes: &[u8], version: &str, options: &Options, mut progress: imp
     registry::write_str(UNINSTALL_KEY, "DisplayIcon", &exe.display().to_string());
     registry::write_str(UNINSTALL_KEY, "InstallLocation", &dir.display().to_string());
     registry::write_str(UNINSTALL_KEY, "UninstallString", &format!("{quoted_uninstaller} /UNINSTALL"));
-    registry::write_str(UNINSTALL_KEY, "QuietUninstallString", &format!("{quoted_uninstaller} /UNINSTALL"));
     registry::write_str(UNINSTALL_KEY, "URLInfoAbout", "https://zipto.pw");
     registry::write_dword(UNINSTALL_KEY, "NoModify", 1);
     registry::write_dword(UNINSTALL_KEY, "NoRepair", 1);

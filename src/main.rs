@@ -16,7 +16,7 @@ use std::time::{Duration, Instant};
 
 use presence::{ClientPresence, Presence, Update};
 use serde::Serialize;
-use tauri::webview::{PageLoadEvent, WebviewBuilder};
+use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
 use tauri::window::WindowBuilder;
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, State, WebviewUrl,
@@ -68,16 +68,22 @@ struct ShellInfo {
     maximized: bool,
 }
 
+fn dev_override(key: &str) -> Option<String> {
+    if cfg!(debug_assertions) {
+        std::env::var(key).ok()
+    } else {
+        None
+    }
+}
+
 fn site_url() -> Url {
-    std::env::var("ZIPTO_URL")
-        .ok()
+    dev_override("ZIPTO_URL")
         .and_then(|u| Url::parse(&u).ok())
         .unwrap_or_else(|| Url::parse(DEFAULT_URL).expect("default url"))
 }
 
 fn discord_client_id() -> String {
-    std::env::var("ZIPTO_DISCORD_CLIENT_ID")
-        .ok()
+    dev_override("ZIPTO_DISCORD_CLIENT_ID")
         .or_else(|| option_env!("ZIPTO_DISCORD_CLIENT_ID").map(String::from))
         .unwrap_or_else(|| DEFAULT_DISCORD_CLIENT_ID.into())
 }
@@ -129,11 +135,31 @@ fn is_discord_login(host: &str, path: &str) -> bool {
             .any(|prefix| path == *prefix || path.starts_with(&format!("{prefix}/")))
 }
 
+const EXTERNAL_GAP: Duration = Duration::from_millis(1000);
+
+static LAST_EXTERNAL: Mutex<Option<Instant>> = Mutex::new(None);
+
+pub fn open_outside(app: &AppHandle, url: &Url) -> bool {
+    if !matches!(url.scheme(), "http" | "https") {
+        return false;
+    }
+    let Ok(mut last) = LAST_EXTERNAL.lock() else { return false };
+    if last.is_some_and(|at| at.elapsed() < EXTERNAL_GAP) {
+        return false;
+    }
+    *last = Some(Instant::now());
+    app.opener().open_url(url.as_str(), None::<&str>).is_ok()
+}
+
+fn is_internal_scheme(url: &Url) -> bool {
+    matches!(url.scheme(), "about" | "blob")
+}
+
 fn stays_in_app(url: &Url, home: &Url) -> bool {
     if !matches!(url.scheme(), "http" | "https") {
-        return true;
+        return false;
     }
-    let Some(host) = url.host_str() else { return true };
+    let Some(host) = url.host_str() else { return false };
     if Some(host) == home.host_str() {
         return true;
     }
@@ -153,6 +179,8 @@ fn safe_theme(theme: BTreeMap<String, String>) -> BTreeMap<String, String> {
                 && !value.is_empty()
                 && value.len() <= 80
                 && !value.contains([';', '{', '}', '<', '>', '"', '\\'])
+                && !value.to_ascii_lowercase().contains("url(")
+                && !value.to_ascii_lowercase().contains("image")
         })
         .map(|(key, value)| (key, value.trim().to_string()))
         .collect()
@@ -210,12 +238,10 @@ fn set_client_presence(presence_data: Option<ClientPresence>, presence: State<'_
 #[tauri::command]
 fn open_external(url: String, app: AppHandle) -> Result<(), String> {
     let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
-    if !matches!(parsed.scheme(), "http" | "https") {
-        return Err("only http(s) links".into());
+    if !open_outside(&app, &parsed) {
+        return Err("link not opened".into());
     }
-    app.opener()
-        .open_url(parsed.as_str(), None::<&str>)
-        .map_err(|e| e.to_string())
+    Ok(())
 }
 
 #[tauri::command]
@@ -340,14 +366,26 @@ fn main() {
             let nav_handle = app.handle().clone();
             let load_handle = app.handle().clone();
             let nav_home = home.clone();
+            let window_handle = app.handle().clone();
+            let window_home = home.clone();
             let content = WebviewBuilder::new(layout::CONTENT, WebviewUrl::External(home.clone()))
                 .initialization_script(BRIDGE_JS)
                 .on_navigation(move |url| {
-                    if stays_in_app(url, &nav_home) {
+                    if is_internal_scheme(url) || stays_in_app(url, &nav_home) {
                         return true;
                     }
-                    let _ = nav_handle.opener().open_url(url.as_str(), None::<&str>);
+                    open_outside(&nav_handle, url);
                     false
+                })
+                .on_new_window(move |url, _| {
+                    if stays_in_app(&url, &window_home) {
+                        if let Some(content) = window_handle.get_webview(layout::CONTENT) {
+                            let _ = content.navigate(url);
+                        }
+                    } else {
+                        open_outside(&window_handle, &url);
+                    }
+                    NewWindowResponse::Deny
                 })
                 .on_page_load(move |_, payload| {
                     let loading = matches!(payload.event(), PageLoadEvent::Started);

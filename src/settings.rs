@@ -24,7 +24,11 @@ fn path(app: &AppHandle) -> Option<PathBuf> {
 pub fn load(app: &AppHandle) -> Settings {
     path(app)
         .and_then(|p| fs::read(p).ok())
-        .and_then(|bytes| serde_json::from_slice(&bytes).ok())
+        .and_then(|bytes| serde_json::from_slice::<Settings>(&bytes).ok())
+        .map(|mut settings| {
+            settings.zoom = if settings.zoom.is_finite() { settings.zoom.clamp(0.5, 2.0) } else { 1.0 };
+            settings
+        })
         .unwrap_or_default()
 }
 

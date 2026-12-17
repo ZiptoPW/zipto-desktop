@@ -59,7 +59,7 @@
     $('progress-label').textContent = payload.label;
     $('progress-percent').textContent = `${payload.percent}%`;
     $('progress-bar').style.width = `${payload.percent}%`;
-    $('progress-log').innerHTML = payload.done.map((line) => `<div>${line}</div>`).join('');
+    $('progress-log').replaceChildren(...payload.done.map((line) => { const div = document.createElement('div'); div.textContent = line; return div; }));
   });
 
   listen('setup-done', () => {
@@ -95,7 +95,9 @@
     }
     if (info.upgrade) {
       $('welcome-title').textContent = info.upgrade === info.version ? 'Repair Zipto' : 'Update Zipto';
-      $('welcome-lead').innerHTML = `Zipto <b>${info.upgrade}</b> is installed. This installs <b>${info.version}</b> in the same folder.`;
+      const lead = $('welcome-lead');
+      const bold = (text) => { const b = document.createElement('b'); b.textContent = text; return b; };
+      lead.replaceChildren('Zipto ', bold(info.upgrade), ' is installed. This installs ', bold(info.version), ' in the same folder.');
       $('path-field').hidden = true;
       $('install').textContent = 'Update';
       $('done-text').textContent = 'Zipto is up to date.';

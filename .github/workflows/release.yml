@@ -9,10 +9,6 @@ on:
 permissions:
   contents: write
 
-env:
-  TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-  TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
-
 jobs:
   windows:
     runs-on: windows-latest
@@ -32,13 +28,16 @@ jobs:
           node-version: 22
 
       - name: Build the app
-        run: npx --yes @tauri-apps/cli@2 build --no-bundle
+        run: npx --yes @tauri-apps/cli@2 build --no-bundle -- --locked
 
       - name: Build Zipto Setup
         shell: bash
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
         run: |
           VERSION=$(node -p "require('./tauri.conf.json').version")
-          ZIPTO_APP_EXE="$PWD/target/release/zipto-desktop.exe" cargo build --release --manifest-path installer/Cargo.toml
+          ZIPTO_APP_EXE="$PWD/target/release/zipto-desktop.exe" cargo build --release --locked --manifest-path installer/Cargo.toml
           mkdir -p out
           cp installer/target/release/zipto-setup.exe "out/Zipto-Setup-$VERSION.exe"
           npx --yes @tauri-apps/cli@2 signer sign -p "" "out/Zipto-Setup-$VERSION.exe"
@@ -67,7 +66,10 @@ jobs:
           node-version: 22
 
       - name: Build the app
-        run: npx --yes @tauri-apps/cli@2 build --bundles deb,rpm,appimage
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ""
+        run: npx --yes @tauri-apps/cli@2 build --bundles deb,rpm,appimage -- --locked
 
       - name: Collect
         run: |
