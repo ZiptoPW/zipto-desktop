@@ -4,10 +4,10 @@ use std::time::{Duration, Instant};
 
 use serde::Serialize;
 use tauri::webview::WebviewBuilder;
-use tauri::{AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, State, Url, WebviewUrl, Window};
+use tauri::{AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, State, WebviewUrl, Window};
 use tauri_plugin_opener::OpenerExt;
 
-use crate::browser_data::{self, Kind};
+use crate::browser_data;
 use crate::layout;
 use crate::presence::{Presence, Update};
 use crate::settings::{self, Settings};
@@ -37,6 +37,8 @@ pub struct MenuInfo {
     zoom: f64,
     version: String,
     theme: BTreeMap<String, String>,
+    can_clear_cache: bool,
+    update: Option<String>,
 }
 
 pub fn create(window: &Window) -> tauri::Result<()> {
@@ -56,6 +58,8 @@ fn info(app: &AppHandle) -> MenuInfo {
         zoom: current.zoom,
         version: app.package_info().version.to_string(),
         theme: crate::current_theme(app),
+        can_clear_cache: browser_data::CAN_CLEAR_CACHE,
+        update: crate::updater::version(app),
     }
 }
 
@@ -107,12 +111,6 @@ pub fn apply_zoom(app: &AppHandle, zoom: f64) {
     }
 }
 
-fn reload_home(app: &AppHandle) {
-    let Some(content) = app.get_webview(layout::CONTENT) else { return };
-    let home: Url = app.state::<crate::Home>().0.clone();
-    let _ = content.navigate(home);
-}
-
 fn run(app: &AppHandle, name: &str) -> bool {
     let content = app.get_webview(layout::CONTENT);
 
@@ -149,17 +147,19 @@ fn run(app: &AppHandle, name: &str) -> bool {
         "cache" => {
             if let Some(content) = content {
                 let reload = content.clone();
-                browser_data::clear(&content, Kind::Cache, move || {
+                browser_data::clear_cache(&content, move || {
                     let _ = reload.eval("location.reload()");
                 });
             }
             true
         }
-        "logout" => {
-            if let Some(content) = content {
-                let handle = app.clone();
-                browser_data::clear(&content, Kind::Session, move || reload_home(&handle));
-            }
+        "credit_hxmada" | "credit_ghost" => {
+            let url = if name == "credit_hxmada" { "https://hxmada.dev" } else { "https://drip.sbs/ghost" };
+            let _ = app.opener().open_url(url, None::<&str>);
+            true
+        }
+        "update" => {
+            crate::updater::install(app);
             true
         }
         _ => false,

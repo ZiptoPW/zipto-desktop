@@ -1,0 +1,17 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "zipto-setup",
+  "description": "The setup window.",
+  "windows": ["setup"],
+  "permissions": [
+    "core:event:default",
+    "core:window:allow-minimize",
+    "core:window:allow-close",
+    "core:window:allow-start-dragging",
+    "allow-setup-info",
+    "allow-pick-folder",
+    "allow-start-install",
+    "allow-start-uninstall",
+    "allow-finish"
+  ]
+}

@@ -1,4 +1,3 @@
-use std::fs::{File, OpenOptions};
 use std::io::{Read, Write};
 use std::sync::mpsc::{self, Receiver, RecvTimeoutError, Sender};
 use std::thread;
@@ -182,20 +181,53 @@ fn activity_json(view: &View, started: i64) -> Value {
     activity
 }
 
+#[cfg(windows)]
+type Pipe = std::fs::File;
+
+#[cfg(unix)]
+type Pipe = std::os::unix::net::UnixStream;
+
+#[cfg(windows)]
+fn open_pipe() -> Option<Pipe> {
+    (0..10).find_map(|i| {
+        std::fs::OpenOptions::new()
+            .read(true)
+            .write(true)
+            .open(format!(r"\\.\pipe\discord-ipc-{i}"))
+            .ok()
+    })
+}
+
+#[cfg(unix)]
+fn open_pipe() -> Option<Pipe> {
+    const SUBDIRS: [&str; 4] = ["", "app/com.discordapp.Discord", "snap.discord", ".flatpak/dev.vencord.Vesktop/xdg-run"];
+    let mut bases: Vec<String> = ["XDG_RUNTIME_DIR", "TMPDIR", "TMP", "TEMP"]
+        .iter()
+        .filter_map(|key| std::env::var(key).ok())
+        .filter(|dir| !dir.is_empty())
+        .collect();
+    bases.push("/tmp".into());
+    for base in &bases {
+        for sub in SUBDIRS {
+            let dir = std::path::Path::new(base).join(sub);
+            for i in 0..10 {
+                if let Ok(stream) = Pipe::connect(dir.join(format!("discord-ipc-{i}"))) {
+                    return Some(stream);
+                }
+            }
+        }
+    }
+    None
+}
+
 struct Ipc {
-    pipe: File,
+    pipe: Pipe,
     nonce: u64,
 }
 
 impl Ipc {
     fn connect(client_id: &str) -> Option<Self> {
-        let pipe = (0..10).find_map(|i| {
-            OpenOptions::new()
-                .read(true)
-                .write(true)
-                .open(format!(r"\\.\pipe\discord-ipc-{i}"))
-                .ok()
-        })?;
+        let pipe = open_pipe()?;
         let mut ipc = Self { pipe, nonce: 0 };
         ipc.write(OP_HANDSHAKE, &json!({ "v": 1, "client_id": client_id })).ok()?;
         let deadline = Instant::now() + HANDSHAKE_TIMEOUT;
@@ -261,7 +293,7 @@ impl Ipc {
 }
 
 #[cfg(windows)]
-fn available(pipe: &File) -> std::io::Result<u32> {
+fn available(pipe: &Pipe) -> std::io::Result<u32> {
     use std::os::windows::io::AsRawHandle;
     use windows_sys::Win32::System::Pipes::PeekNamedPipe;
 
@@ -282,9 +314,18 @@ fn available(pipe: &File) -> std::io::Result<u32> {
     Ok(bytes)
 }
 
-#[cfg(not(windows))]
-fn available(_pipe: &File) -> std::io::Result<u32> {
-    Ok(0)
+#[cfg(unix)]
+fn available(pipe: &Pipe) -> std::io::Result<u32> {
+    let mut header = [0u8; 8];
+    pipe.set_nonblocking(true)?;
+    let peeked = pipe.peek(&mut header);
+    pipe.set_nonblocking(false)?;
+    match peeked {
+        Ok(0) => Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof)),
+        Ok(n) => Ok(n as u32),
+        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(0),
+        Err(e) => Err(e),
+    }
 }
 
 fn join_secret(frame: &Value) -> Option<String> {

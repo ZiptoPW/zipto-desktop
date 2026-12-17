@@ -1,0 +1,96 @@
+<!DOCTYPE html>
+<html lang="en" class="app">
+<head>
+  <meta charset="utf-8">
+  <title>Zipto Setup</title>
+  <link rel="stylesheet" href="installer.css">
+</head>
+<body>
+  <div class="setup">
+    <div class="banner" data-tauri-drag-region>
+      <div class="captions">
+        <div class="caption" id="minimize" aria-label="Minimize"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></div>
+        <div class="caption close" id="close" aria-label="Close"><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></div>
+      </div>
+      <img class="logo" src="logo.gif" alt="Zipto" data-tauri-drag-region>
+      <span class="version" id="version" data-tauri-drag-region>Desktop</span>
+    </div>
+
+    <section class="page" data-page="welcome" hidden>
+      <div class="body">
+        <h2 class="heading" id="welcome-title">Install Zipto</h2>
+        <p class="lead" id="welcome-lead">The website and the hotel in one window, with <b>Discord status</b>, room invites and saved logins.</p>
+        <div class="card field" id="path-field">
+          <label>Install to</label>
+          <div class="path"><div class="input" id="dir"></div><button class="btn ghost small" id="browse">Browse</button></div>
+        </div>
+        <div class="checks">
+          <div class="check" data-check="desktop"><span class="box on"></span>Desktop shortcut</div>
+          <div class="check" data-check="start_menu"><span class="box on"></span>Start menu shortcut</div>
+        </div>
+      </div>
+      <div class="footer"><div class="steps"><i class="on"></i><i></i><i></i><i></i></div><span class="hint" id="size"></span><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="to-terms">Next</button></div>
+    </section>
+
+    <section class="page" data-page="terms" hidden>
+      <div class="body">
+        <h2 class="heading">Terms of use</h2>
+        <div class="card eula">
+          <h4>1. The app</h4>
+          <p>Zipto Desktop opens zipto.pw and the Zipto hotel in one window. Your use of the hotel is also covered by the Zipto rules and terms on zipto.pw.</p>
+          <h4>2. Discord</h4>
+          <p>If Discord is running, the app shows what you are doing in Zipto on your Discord profile. You can turn this off in the settings menu.</p>
+          <h4>3. Updates</h4>
+          <p>The app checks GitHub for new versions when it starts and offers to install them.</p>
+          <h4>4. Your data</h4>
+          <p>Saved logins and cookies stay on this computer, in the app's own folder. Uninstalling Zipto leaves them there.</p>
+          <h4>5. Credits</h4>
+          <p>Zipto Desktop is made by Hxmada (hxmada.dev) and Ghost (drip.sbs/ghost).</p>
+          <h4>6. No warranty</h4>
+          <p>The app is provided as it is, without warranty of any kind.</p>
+        </div>
+        <div class="check" data-check="agree"><span class="box"></span>I agree to the terms</div>
+      </div>
+      <div class="footer"><div class="steps"><i class="on"></i><i class="on"></i><i></i><i></i></div><span class="hint"></span><button class="btn ghost" id="back">Back</button><button class="btn primary" id="install" disabled>Install</button></div>
+    </section>
+
+    <section class="page" data-page="uninstall" hidden>
+      <div class="body">
+        <h2 class="heading">Uninstall Zipto</h2>
+        <p class="lead">This removes the Zipto app, its shortcuts and its Discord invite link. Your saved logins stay on this computer.</p>
+        <div class="card field">
+          <label>Installed in</label>
+          <div class="path"><div class="input" id="uninstall-dir"></div></div>
+        </div>
+      </div>
+      <div class="footer"><span class="hint"></span><button class="btn ghost" data-close>Cancel</button><button class="btn primary" id="uninstall">Uninstall</button></div>
+    </section>
+
+    <section class="page" data-page="progress" hidden>
+      <div class="body">
+        <h2 class="heading" id="progress-title">Installing</h2>
+        <div class="card progress">
+          <div class="row"><span id="progress-label">Starting</span><span id="progress-percent">0%</span></div>
+          <div class="bar"><i id="progress-bar" style="width: 0%"></i></div>
+          <div class="log" id="progress-log"></div>
+        </div>
+        <p class="error" id="error" hidden></p>
+      </div>
+      <div class="footer"><div class="steps" id="progress-steps"><i class="on"></i><i class="on"></i><i class="on"></i><i></i></div><span class="hint" id="progress-hint">This takes a few seconds</span><button class="btn ghost" id="retry" hidden>Back</button><button class="btn ghost" data-close id="progress-close" disabled>Close</button></div>
+    </section>
+
+    <section class="page" data-page="done" hidden>
+      <div class="body">
+        <h2 class="heading green" id="done-title">All set</h2>
+        <div class="card done">
+          <div class="tick"><svg viewBox="0 0 24 24"><path d="m5 12 5 5L20 7"/></svg></div>
+          <div><span id="done-text">Zipto is installed.</span><p id="done-sub">Find it on your desktop and in the Start menu.</p></div>
+        </div>
+        <div class="check" data-check="launch" id="launch-row"><span class="box on"></span>Open Zipto now</div>
+      </div>
+      <div class="footer"><div class="steps" id="done-steps"><i class="on"></i><i class="on"></i><i class="on"></i><i class="on"></i></div><span class="hint"></span><button class="btn primary" id="finish">Enter Zipto</button></div>
+    </section>
+  </div>
+  <script src="setup.js"></script>
+</body>
+</html>

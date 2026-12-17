@@ -8,6 +8,7 @@ mod menu;
 mod presence;
 mod settings;
 mod tray;
+mod updater;
 
 use std::collections::BTreeMap;
 use std::sync::Mutex;
@@ -290,6 +291,7 @@ fn main() {
                 .build(),
         )
         .plugin(tauri_plugin_opener::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Home(home.clone()))
         .manage(Content(Mutex::new(ContentState::default())))
         .manage(PendingJoin(Mutex::new(None)))
@@ -361,6 +363,7 @@ fn main() {
             menu::create(&window)?;
             layout::apply(&window);
             tray::create(app.handle())?;
+            updater::start(app.handle());
             Ok(())
         })
         .on_window_event(|window, event| {

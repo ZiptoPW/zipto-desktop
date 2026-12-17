@@ -110,6 +110,8 @@
   document.addEventListener('contextmenu', (event) => event.preventDefault());
 
   tauri.event.listen('content-state', (event) => applyContent(event.payload));
+  tauri.event.listen('update-available', () => settingsButton.classList.add('has-update'));
+  tauri.event.listen('update-failed', () => settingsButton.classList.remove('has-update'));
   tauri.event.listen('window-state', (event) => applyWindow(event.payload));
 
   invoke('shell_info').then((info) => {

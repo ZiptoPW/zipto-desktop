@@ -35,22 +35,36 @@ Environment variables:
 
 ## Installer
 
+`installer/` is Zipto Setup, a small Tauri app styled like zipto.pw. It carries the Zipto app inside it.
+
 ```
-cargo install tauri-cli --version "^2"
-cargo tauri build
+npx @tauri-apps/cli@2 build --no-bundle
+cargo build --release --manifest-path installer/Cargo.toml
 ```
 
-The NSIS installer lands in `target/release/bundle/nsis/`. It installs per user (no admin prompt) and gets the WebView2 runtime if it is missing.
+The first command builds `target/release/zipto-desktop.exe`. The second builds `installer/target/release/zipto-setup.exe` around it (set `ZIPTO_APP_EXE` to use another build).
+
+Zipto Setup installs per user, with no admin prompt, to `%LOCALAPPDATA%\Programs\Zipto`. It adds Start menu and desktop shortcuts and an entry in installed apps, whose Uninstall button runs the same setup with `/UNINSTALL`. Saved logins are kept on uninstall.
+
+Run with `/P` or `/S` (and `/UPDATE`), it installs silently over the existing copy, and `/R` opens Zipto afterwards. This is how the updater runs it.
+
+On Linux the app ships as an AppImage, a `.deb` and an `.rpm`.
+
+## Updates
+
+The app checks `latest.json` on the newest GitHub release a few seconds after it starts, then every 6 hours. When there is a newer version, the settings gear gets a green dot and the menu shows "Update to x.y.z". Clicking it downloads the new setup, checks its signature, installs it and reopens Zipto. On Linux this works for the AppImage only; `.deb` and `.rpm` users update through their package manager.
+
+Updates are signed with a minisign key. The public key is in `tauri.conf.json`. The private key must be in the repository secret `TAURI_SIGNING_PRIVATE_KEY`; keep a backup of it, because a lost key means installed copies can never update again.
 
 ## Releases
 
-`.github/workflows/release.yml` builds the installer on Windows and attaches it to a draft GitHub release. To release:
+`.github/workflows/release.yml` builds Zipto Setup on Windows and the Linux packages on Ubuntu, signs them, writes `latest.json` and attaches everything to a draft GitHub release. To release:
 
 1. Raise `version` in `Cargo.toml` and `tauri.conf.json`.
-2. Push a tag such as `v0.2.0`.
-3. Check the draft release and publish it.
+2. Push a tag such as `v0.3.0`.
+3. Check the draft release and publish it. Installed copies only see an update once it is published.
 
-The installer is not code-signed, so Windows SmartScreen warns on first run until a signing certificate is added.
+The setup is not code-signed, so Windows SmartScreen warns on first run until a signing certificate is added.
 
 ## Discord Rich Presence
 
@@ -93,6 +107,10 @@ window.parent.postMessage({
 ```
 
 `presence: null` falls back to "In the hotel". Discord needs 2 to 128 characters per text field; the app trims longer text.
+
+## Credits
+
+Made by [Hxmada](https://hxmada.dev) and [Ghost](https://drip.sbs/ghost).
 
 ## Links
 

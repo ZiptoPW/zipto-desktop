@@ -228,9 +228,39 @@ kbd {
 }
 
 .footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
   margin-top: 4px;
   padding: 8px 14px 10px;
   border-top: 1px solid var(--border);
   font-size: 11px;
   color: var(--muted-foreground);
+}
+
+.item[hidden] {
+  display: none;
+}
+
+#update-block[hidden] {
+  display: none;
+}
+
+.item.update {
+  color: #4ade80;
+}
+
+.item.update svg {
+  color: #4ade80;
+}
+
+.credits a {
+  color: var(--foreground);
+  cursor: pointer;
+  text-decoration: none;
+}
+
+.credits a:hover {
+  color: var(--primary);
+  text-decoration: underline;
 }

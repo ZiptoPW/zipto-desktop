@@ -7,6 +7,10 @@
 </head>
 <body>
   <div class="dropdown" id="dropdown">
+    <div id="update-block" hidden>
+      <button class="item update" data-action="update" data-icon="download"><span id="update-label">Update</span><kbd>Restart</kbd></button>
+      <div class="separator"></div>
+    </div>
     <button class="item" data-action="reload" data-icon="reload"><span>Reload</span><kbd>F5</kbd></button>
     <button class="item" data-action="browser" data-icon="external"><span>Open in browser</span></button>
     <div class="item static" data-icon="zoom">
@@ -24,8 +28,10 @@
     </button>
     <div class="separator"></div>
     <button class="item" data-action="cache" data-icon="trash"><span>Clear cache</span></button>
-    <button class="item danger" data-action="logout" data-icon="logout"><span>Log out</span></button>
-    <div class="footer" id="version">Zipto Desktop</div>
+    <div class="footer">
+      <span id="version">Zipto Desktop</span>
+      <span class="credits">by <a data-action="credit_hxmada">Hxmada</a> &amp; <a data-action="credit_ghost">Ghost</a></span>
+    </div>
   </div>
   <script src="menu.js"></script>
 </body>
