@@ -4,6 +4,7 @@ mod autofill;
 mod browser_data;
 mod discord_launch;
 mod frames;
+mod fullscreen;
 mod layout;
 mod menu;
 mod presence;
@@ -198,13 +199,13 @@ fn update_content(app: &AppHandle, change: impl FnOnce(&mut ContentState)) {
     let _ = app.emit_to(EventTarget::webview(layout::SHELL), "content-state", state);
 }
 
-fn emit_window_state(app: &AppHandle) {
+pub(crate) fn emit_window_state(app: &AppHandle) {
     let Some(window) = app.get_window(layout::MAIN) else { return };
     let _ = app.emit_to(
         EventTarget::webview(layout::SHELL),
         "window-state",
         serde_json::json!({
-            "fullscreen": window.is_fullscreen().unwrap_or(false),
+            "fullscreen": window.is_fullscreen().unwrap_or(false) && !fullscreen::revealed(),
             "maximized": window.is_maximized().unwrap_or(false),
         }),
     );
@@ -248,12 +249,7 @@ fn open_external(url: String, app: AppHandle) -> Result<(), String> {
 
 #[tauri::command]
 fn toggle_fullscreen(app: AppHandle) -> Result<bool, String> {
-    let window = app.get_window(layout::MAIN).ok_or("no window")?;
-    let next = !window.is_fullscreen().map_err(|e| e.to_string())?;
-    window.set_fullscreen(next).map_err(|e| e.to_string())?;
-    layout::apply(&window);
-    emit_window_state(&app);
-    Ok(next)
+    fullscreen::toggle(&app)
 }
 
 #[tauri::command]
@@ -264,7 +260,7 @@ fn shell_info(app: AppHandle, content: State<'_, Content>) -> ShellInfo {
     };
     ShellInfo {
         state: content.0.lock().map(|s| s.clone()).unwrap_or_default(),
-        fullscreen: flag(tauri::Window::is_fullscreen),
+        fullscreen: flag(tauri::Window::is_fullscreen) && !fullscreen::revealed(),
         maximized: flag(tauri::Window::is_maximized),
     }
 }
@@ -399,6 +395,8 @@ fn main() {
             let content = window.add_child(content, LogicalPosition::new(x, y), LogicalSize::new(w, h))?;
             autofill::enable(&content);
             frames::guard(&content, app.handle().clone(), home.clone());
+            fullscreen::hotkey(&content, app.handle().clone());
+            fullscreen::watch_top_edge(app.handle().clone());
             if (saved.zoom - 1.0).abs() > f64::EPSILON {
                 let _ = content.set_zoom(saved.zoom);
             }

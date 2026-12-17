@@ -17,7 +17,7 @@ pub fn apply<R: Runtime>(window: &Window<R>) {
     let Ok(size) = window.inner_size() else { return };
     let Ok(scale) = window.scale_factor() else { return };
     let size = size.to_logical::<f64>(scale);
-    let chrome = !window.is_fullscreen().unwrap_or(false);
+    let chrome = !window.is_fullscreen().unwrap_or(false) || crate::fullscreen::revealed();
 
     if let Some(shell) = window.app_handle().get_webview(SHELL) {
         let _ = shell.set_position(LogicalPosition::new(0.0, 0.0));

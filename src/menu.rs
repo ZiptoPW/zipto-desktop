@@ -83,6 +83,10 @@ pub fn open(app: &AppHandle, right: f64, top: f64) {
     let _ = menu.set_focus();
 }
 
+pub fn is_open(app: &AppHandle) -> bool {
+    app.try_state::<MenuState>().and_then(|state| state.0.lock().ok().map(|p| p.open)).unwrap_or(false)
+}
+
 pub fn close(app: &AppHandle) {
     let state = app.state::<MenuState>();
     if let Ok(mut popover) = state.0.lock() {

@@ -50,6 +50,11 @@
     invoke('shell_settings_menu', { right: Math.min(window.innerWidth - 8, rect.right + 40), top: rect.bottom + 6 });
   });
   document.getElementById('fullscreen').addEventListener('click', () => invoke('toggle_fullscreen'));
+  window.addEventListener('keydown', (event) => {
+    if (event.key !== 'F11') return;
+    event.preventDefault();
+    invoke('toggle_fullscreen');
+  });
   for (const button of document.querySelectorAll('[data-history]')) {
     button.addEventListener('click', () => invoke('shell_history', { action: button.dataset.history }));
   }
