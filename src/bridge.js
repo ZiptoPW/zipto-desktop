@@ -58,19 +58,27 @@
     invoke('set_theme', { theme });
   };
 
+  const THEME_WAIT = 400;
   let themeTimer = 0;
   const scheduleTheme = () => {
-    clearTimeout(themeTimer);
-    themeTimer = setTimeout(reportTheme, 50);
+    if (themeTimer) return;
+    themeTimer = setTimeout(() => {
+      themeTimer = 0;
+      reportTheme();
+    }, THEME_WAIT);
   };
 
   window.addEventListener('popstate', reportPage);
   document.addEventListener('DOMContentLoaded', () => {
     reportPage();
     reportTheme();
-    new MutationObserver(reportPage).observe(document.head, { subtree: true, childList: true, characterData: true });
+    new MutationObserver(() => {
+      reportPage();
+      scheduleTheme();
+    }).observe(document.head, { childList: true });
+    const title = document.querySelector('title');
+    if (title) new MutationObserver(reportPage).observe(title, { childList: true, characterData: true, subtree: true });
     new MutationObserver(scheduleTheme).observe(document.documentElement, { attributes: true, attributeFilter: ['class', 'style', 'data-theme'] });
-    new MutationObserver(scheduleTheme).observe(document.head, { subtree: true, childList: true, characterData: true });
   });
   window.addEventListener('load', reportTheme);
   reportPage();

@@ -3,13 +3,16 @@
 mod autofill;
 mod browser_data;
 mod discord_launch;
-mod frames;
+mod engine;
 mod fullscreen;
 mod layout;
 mod menu;
+mod navigation;
 mod presence;
 mod settings;
 mod stats;
+mod tabs;
+mod tip;
 mod tray;
 mod updater;
 
@@ -19,17 +22,21 @@ use std::time::{Duration, Instant};
 
 use presence::{ClientPresence, Presence, Update};
 use serde::Serialize;
-use tauri::webview::{NewWindowResponse, PageLoadEvent, WebviewBuilder};
+use tauri::webview::{NewWindowResponse, PageLoadEvent};
 use tauri::window::WindowBuilder;
 use tauri::{
     AppHandle, Emitter, EventTarget, LogicalPosition, LogicalSize, Manager, State, WebviewUrl,
     WindowEvent,
 };
-use tauri_plugin_opener::OpenerExt;
+
+use browser_data::Data;
+use settings::{Look, Settings};
 use tauri_plugin_window_state::StateFlags;
 use url::Url;
 
 const DEFAULT_URL: &str = "https://zipto.pw";
+#[cfg(target_os = "linux")]
+const IDENTIFIER: &str = "pw.zipto.desktop";
 const PENDING_JOIN_FOR: Duration = Duration::from_secs(600);
 const DEFAULT_DISCORD_CLIENT_ID: &str = "1582924140384493570";
 const BRIDGE_JS: &str = include_str!("bridge.js");
@@ -68,8 +75,12 @@ struct Content(Mutex<ContentState>);
 struct ShellInfo {
     state: ContentState,
     fullscreen: bool,
+    revealed: bool,
     maximized: bool,
+    framed: bool,
     update: Option<String>,
+    look: Look,
+    tabs: tabs::TabsState,
 }
 
 fn dev_override(key: &str) -> Option<String> {
@@ -139,22 +150,6 @@ fn is_discord_login(host: &str, path: &str) -> bool {
             .any(|prefix| path == *prefix || path.starts_with(&format!("{prefix}/")))
 }
 
-const EXTERNAL_GAP: Duration = Duration::from_millis(1000);
-
-static LAST_EXTERNAL: Mutex<Option<Instant>> = Mutex::new(None);
-
-pub fn open_outside(app: &AppHandle, url: &Url) -> bool {
-    if !matches!(url.scheme(), "http" | "https") {
-        return false;
-    }
-    let Ok(mut last) = LAST_EXTERNAL.lock() else { return false };
-    if last.is_some_and(|at| at.elapsed() < EXTERNAL_GAP) {
-        return false;
-    }
-    *last = Some(Instant::now());
-    app.opener().open_url(url.as_str(), None::<&str>).is_ok()
-}
-
 pub(crate) fn is_internal_scheme(url: &Url) -> bool {
     matches!(url.scheme(), "about" | "blob")
 }
@@ -200,14 +195,20 @@ fn update_content(app: &AppHandle, change: impl FnOnce(&mut ContentState)) {
     let _ = app.emit_to(EventTarget::webview(layout::SHELL), "content-state", state);
 }
 
+pub fn emit_look(app: &AppHandle, settings: &Settings) {
+    let _ = app.emit_to(EventTarget::webview(layout::SHELL), "shell-look", settings.look());
+}
+
 pub(crate) fn emit_window_state(app: &AppHandle) {
     let Some(window) = app.get_window(layout::MAIN) else { return };
     let _ = app.emit_to(
         EventTarget::webview(layout::SHELL),
         "window-state",
         serde_json::json!({
-            "fullscreen": window.is_fullscreen().unwrap_or(false) && !fullscreen::revealed(),
+            "fullscreen": window.is_fullscreen().unwrap_or(false),
+            "revealed": fullscreen::revealed(),
             "maximized": window.is_maximized().unwrap_or(false),
+            "framed": !window.is_fullscreen().unwrap_or(false) && !window.is_maximized().unwrap_or(false),
         }),
     );
 }
@@ -242,9 +243,10 @@ fn set_client_presence(presence_data: Option<ClientPresence>, presence: State<'_
 #[tauri::command]
 fn open_external(url: String, app: AppHandle) -> Result<(), String> {
     let parsed = Url::parse(&url).map_err(|e| e.to_string())?;
-    if !open_outside(&app, &parsed) {
+    if !matches!(parsed.scheme(), "http" | "https") {
         return Err("link not opened".into());
     }
+    tabs::open_link(&app, parsed);
     Ok(())
 }
 
@@ -261,22 +263,45 @@ fn shell_info(app: AppHandle, content: State<'_, Content>) -> ShellInfo {
     };
     ShellInfo {
         state: content.0.lock().map(|s| s.clone()).unwrap_or_default(),
-        fullscreen: flag(tauri::Window::is_fullscreen) && !fullscreen::revealed(),
+        fullscreen: flag(tauri::Window::is_fullscreen),
+        revealed: fullscreen::revealed(),
         maximized: flag(tauri::Window::is_maximized),
+        framed: !flag(tauri::Window::is_fullscreen) && !flag(tauri::Window::is_maximized),
         update: updater::version(&app),
+        look: menu::settings(&app).look(),
+        tabs: tabs::state(&app),
     }
 }
 
 #[tauri::command]
 fn shell_history(action: String, app: AppHandle) -> Result<(), String> {
-    let script = match action.as_str() {
-        "back" => "history.back()",
-        "forward" => "history.forward()",
-        "reload" => "location.reload()",
+    let view = app.get_webview(&tabs::active_label(&app)).ok_or("no page")?;
+    match action.as_str() {
+        "back" => view.eval("history.back()"),
+        "forward" => view.eval("history.forward()"),
+        "reload" => view.reload(),
         _ => return Err("unknown action".into()),
+    }
+    .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
+fn shell_clear(data: String, app: AppHandle) -> Result<(), String> {
+    let data = match data.as_str() {
+        "cache" => Data::Cache,
+        "cookies" => Data::Cookies,
+        _ => return Err("unknown data".into()),
     };
     let content = app.get_webview(layout::CONTENT).ok_or("no content")?;
-    content.eval(script).map_err(|e| e.to_string())
+    let reload_app = app.clone();
+    browser_data::clear(&content, data, move || {
+        for label in std::iter::once(layout::CONTENT.to_string()).chain(tabs::labels(&reload_app)) {
+            if let Some(view) = reload_app.get_webview(&label) {
+                let _ = view.reload();
+            }
+        }
+    });
+    Ok(())
 }
 
 #[tauri::command]
@@ -299,6 +324,7 @@ fn shell_update(app: AppHandle) {
 
 #[tauri::command]
 fn shell_home(app: AppHandle, home: State<'_, Home>) -> Result<(), String> {
+    tabs::select(&app, None);
     let content = app.get_webview(layout::CONTENT).ok_or("no content")?;
     content.navigate(home.0.clone()).map_err(|e| e.to_string())
 }
@@ -311,7 +337,10 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
+#[cfg(target_os = "linux")]
 fn main() {
+    #[cfg(target_os = "linux")]
+    engine::prepare(settings::safe_rendering(IDENTIFIER));
     let home = site_url();
 
     tauri::Builder::default()
@@ -321,12 +350,12 @@ fn main() {
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
                 .build(),
         )
-        .plugin(tauri_plugin_opener::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
         .manage(Home(home.clone()))
         .manage(Content(Mutex::new(ContentState::default())))
         .manage(PendingJoin(Mutex::new(None)))
         .manage(stats::Stats::new())
+        .manage(tabs::Tabs::new())
         .invoke_handler(tauri::generate_handler![
             set_page,
             set_theme,
@@ -337,9 +366,17 @@ fn main() {
             shell_history,
             shell_home,
             shell_update,
+            shell_clear,
             shell_settings_menu,
+            fullscreen::shell_reveal,
+            tabs::tab_select,
+            tabs::tab_close,
             menu::menu_state,
             menu::menu_action,
+            menu::menu_color,
+            menu::menu_radius,
+            tip::shell_tip,
+            tip::shell_tip_hide,
             menu::menu_close,
             menu::menu_size,
             stats::menu_stats
@@ -365,33 +402,25 @@ fn main() {
                 .build()?;
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
 
-            window.add_child(
-                WebviewBuilder::new(layout::SHELL, WebviewUrl::App("index.html".into())),
+            let shell = window.add_child(
+                engine::builder(layout::SHELL, WebviewUrl::App("index.html".into())),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
+            engine::share_shell(app.handle(), &shell);
 
-            let nav_handle = app.handle().clone();
             let load_handle = app.handle().clone();
-            let nav_home = home.clone();
             let window_handle = app.handle().clone();
             let window_home = home.clone();
-            let content = WebviewBuilder::new(layout::CONTENT, WebviewUrl::External(home.clone()))
+            let content = engine::builder(layout::CONTENT, WebviewUrl::External(home.clone()))
                 .initialization_script(BRIDGE_JS)
-                .on_navigation(move |url| {
-                    if is_internal_scheme(url) || stays_in_app(url, &nav_home) {
-                        return true;
-                    }
-                    open_outside(&nav_handle, url);
-                    false
-                })
                 .on_new_window(move |url, _| {
                     if stays_in_app(&url, &window_home) {
                         if let Some(content) = window_handle.get_webview(layout::CONTENT) {
                             let _ = content.navigate(url);
                         }
                     } else {
-                        open_outside(&window_handle, &url);
+                        tabs::open_link(&window_handle, url);
                     }
                     NewWindowResponse::Deny
                 })
@@ -399,17 +428,27 @@ fn main() {
                     let loading = matches!(payload.event(), PageLoadEvent::Started);
                     update_content(&load_handle, |s| s.loading = loading);
                 });
-            let (x, y, w, h) = layout::content_bounds(size.width, size.height, true);
-            let content = window.add_child(content, LogicalPosition::new(x, y), LogicalSize::new(w, h))?;
+            #[cfg(not(target_os = "linux"))]
+            let content = {
+                let nav_handle = app.handle().clone();
+                let nav_home = home.clone();
+                content.on_navigation(move |url| navigation::allow_main(&nav_handle, &nav_home, url))
+            };
+            let rect = layout::content_rect(&window).ok_or(tauri::Error::WindowNotFound)?;
+            let content = window.add_child(content, rect.position(), rect.size())?;
+            engine::tune(&content);
             autofill::enable(&content);
-            frames::guard(&content, app.handle().clone(), home.clone());
+            navigation::guard(&content, app.handle().clone(), home.clone());
             fullscreen::hotkey(&content, app.handle().clone());
-            fullscreen::watch_top_edge(app.handle().clone());
             if (saved.zoom - 1.0).abs() > f64::EPSILON {
                 let _ = content.set_zoom(saved.zoom);
             }
 
-            menu::create(&window)?;
+            tip::create(app.handle())?;
+            menu::create(app.handle())?;
+            if saved.start_fullscreen {
+                let _ = window.set_fullscreen(true);
+            }
             layout::apply(&window);
             tray::create(app.handle())?;
             updater::start(app.handle());
@@ -422,6 +461,7 @@ fn main() {
             ) {
                 layout::apply(window);
                 menu::close(window.app_handle());
+                tip::hide(window.app_handle());
                 emit_window_state(window.app_handle());
             }
         })

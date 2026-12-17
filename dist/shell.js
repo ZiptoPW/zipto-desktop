@@ -7,6 +7,8 @@
     back: '<path d="m15 18-6-6 6-6"/>',
     forward: '<path d="m9 18 6-6-6-6"/>',
     reload: '<path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>',
+    cache: '<path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/><path d="M10 11v6"/><path d="M14 11v6"/>',
+    cookie: '<path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/>',
     fullscreen: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
     settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
     update: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
@@ -16,30 +18,195 @@
     close: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>'
   };
 
+  const svg = (name) => `<svg viewBox="0 0 24 24">${icons[name]}</svg>`;
+
   const setIcon = (el, name) => {
-    el.innerHTML = `<svg viewBox="0 0 24 24">${icons[name]}</svg>`;
+    el.innerHTML = svg(name);
   };
 
   for (const el of document.querySelectorAll('[data-icon]')) setIcon(el, el.dataset.icon);
 
   const titleEl = document.getElementById('title');
+  const strip = document.getElementById('strip');
   const progress = document.getElementById('progress');
   const root = document.documentElement.style;
 
+  const COLOR_VARS = { bar: '--bar', text: '--text', accent: '--accent', border: '--edge' };
+  const body = document.body.classList;
+
+  let pageTitle = 'Zipto';
+  let tabs = { active: null, tabs: [] };
+
+  const cleanTitle = (title) => (title || '').trim().replace(/^Zipto\s*[~|:-]\s*/i, '') || 'Zipto';
+
+  const tabButton = (id, title, active, loading) => {
+    const tab = document.createElement('div');
+    tab.className = `page${active ? ' active' : ''}${loading ? ' loading' : ''}`;
+    const name = document.createElement('button');
+    name.className = 'page-name';
+    name.textContent = title;
+    name.dataset.tip = title;
+    name.addEventListener('click', () => invoke('tab_select', { id }));
+    tab.appendChild(name);
+    if (id !== null) {
+      const close = document.createElement('button');
+      close.className = 'page-action';
+      close.setAttribute('aria-label', 'Close tab');
+      close.dataset.tip = 'Close tab';
+      close.innerHTML = svg('close');
+      close.addEventListener('click', () => invoke('tab_close', { id }));
+      tab.append(close);
+    }
+    return tab;
+  };
+
+  const renderTabs = () => {
+    const open = tabs.tabs.length > 0;
+    document.body.classList.toggle('has-tabs', open);
+    strip.replaceChildren();
+    if (!open) return;
+    strip.appendChild(tabButton(null, pageTitle, tabs.active === null, false));
+    for (const tab of tabs.tabs) strip.appendChild(tabButton(tab.id, tab.title, tabs.active === tab.id, tab.loading));
+  };
+
   const applyContent = (state) => {
-    const title = (state.title || '').trim().replace(/^Zipto\s*[~|:-]\s*/i, '');
-    titleEl.textContent = title || 'Zipto';
+    pageTitle = cleanTitle(state.title);
+    titleEl.textContent = pageTitle;
     progress.classList.toggle('active', !!state.loading);
     for (const [key, value] of Object.entries(state.theme || {})) root.setProperty(`--${key}`, value);
+    renderTabs();
+  };
+
+  const applyLook = (look) => {
+    const colors = (look && look.colors) || {};
+    for (const [key, name] of Object.entries(COLOR_VARS)) {
+      if (colors[key]) root.setProperty(name, colors[key]);
+      else root.removeProperty(name);
+    }
+    const radius = look && look.radius;
+    const custom = radius !== null && radius !== undefined;
+    body.toggle('rounded', custom);
+    if (custom) root.setProperty('--radius', `${radius}px`);
+    else root.removeProperty('--radius');
+  };
+
+  const applyTabs = (state) => {
+    tabs = state || { active: null, tabs: [] };
+    renderTabs();
   };
 
   const maximizeButton = document.getElementById('maximize');
-  const applyWindow = ({ fullscreen, maximized }) => {
-    document.body.classList.toggle('fullscreen', fullscreen);
-    document.body.classList.toggle('maximized', maximized);
+  const HIDE_DELAY = 400;
+  let barHovered = false;
+  let revealing = false;
+  let hideTimer = 0;
+  const hiddenBar = () => body.contains('fullscreen') && !body.contains('revealed');
+  const enterBar = () => {
+    barHovered = true;
+    clearTimeout(hideTimer);
+    if (!hiddenBar() || revealing) return;
+    revealing = true;
+    invoke('shell_reveal', { show: true }).finally(() => { revealing = false; });
+  };
+  const leaveBar = () => {
+    barHovered = false;
+    clearTimeout(hideTimer);
+    if (!body.contains('revealed')) return;
+    hideTimer = setTimeout(() => {
+      if (!barHovered) invoke('shell_reveal', { show: false });
+    }, HIDE_DELAY);
+  };
+  document.addEventListener('mouseenter', enterBar);
+  document.addEventListener('mousemove', () => {
+    if (!barHovered || hiddenBar()) enterBar();
+  });
+  document.addEventListener('mouseleave', () => {
+    hideTip();
+    leaveBar();
+  });
+
+  const applyWindow = ({ fullscreen, revealed, maximized, framed }) => {
+    if (body.contains('fullscreen') !== !!fullscreen) {
+      barHovered = false;
+      clearTimeout(hideTimer);
+      hideTip();
+    }
+    body.toggle('fullscreen', !!fullscreen);
+    body.toggle('revealed', !!revealed);
+    body.toggle('maximized', !!maximized);
+    body.toggle('framed', !!framed);
     setIcon(maximizeButton, maximized ? 'restore' : 'maximize');
     maximizeButton.setAttribute('aria-label', maximized ? 'Restore' : 'Maximize');
+    maximizeButton.dataset.tip = maximized ? 'Restore' : 'Maximize';
   };
+
+  const TIP_DELAY = 350;
+  let tipTimer = 0;
+  let tipTarget = null;
+  let tipShown = false;
+
+  const showTip = (el, text) => {
+    const rect = el.getBoundingClientRect();
+    tipShown = true;
+    invoke('shell_tip', { text, x: rect.left + rect.width / 2, y: rect.bottom });
+  };
+
+  function hideTip() {
+    clearTimeout(tipTimer);
+    tipTarget = null;
+    if (!tipShown) return;
+    tipShown = false;
+    invoke('shell_tip_hide');
+  }
+
+  const say = (el, text) => {
+    if (tipTarget === el) showTip(el, text);
+  };
+
+  document.addEventListener('mouseover', (event) => {
+    const el = event.target.closest('[data-tip]');
+    if (el === tipTarget) return;
+    if (!el) {
+      hideTip();
+      return;
+    }
+    clearTimeout(tipTimer);
+    tipTarget = el;
+    if (tipShown) showTip(el, el.dataset.tip);
+    else tipTimer = setTimeout(() => showTip(el, el.dataset.tip), TIP_DELAY);
+  });
+  document.addEventListener('mousedown', (event) => {
+    if (event.target.closest('#settings, .caption')) hideTip();
+  });
+
+  const CONFIRM_FOR = 3000;
+  const cookiesButton = document.getElementById('clear-cookies');
+  let cookiesTimer = 0;
+  const resetCookies = () => {
+    clearTimeout(cookiesTimer);
+    cookiesButton.classList.remove('confirm');
+  };
+
+  cookiesButton.addEventListener('click', () => {
+    if (!cookiesButton.classList.contains('confirm')) {
+      cookiesButton.classList.add('confirm');
+      say(cookiesButton, 'Click again to clear cookies. This signs you out.');
+      cookiesTimer = setTimeout(() => {
+        resetCookies();
+        say(cookiesButton, cookiesButton.dataset.tip);
+      }, CONFIRM_FOR);
+      return;
+    }
+    resetCookies();
+    say(cookiesButton, 'Cookies cleared');
+    invoke('shell_clear', { data: 'cookies' });
+  });
+
+  const cacheButton = document.getElementById('clear-cache');
+  cacheButton.addEventListener('click', () => {
+    say(cacheButton, 'Cache cleared');
+    invoke('shell_clear', { data: 'cache' });
+  });
 
   document.getElementById('home').addEventListener('click', () => invoke('shell_home'));
   document.getElementById('minimize').addEventListener('click', () => appWindow.minimize());
@@ -58,25 +225,6 @@
   });
   for (const button of document.querySelectorAll('[data-history]')) {
     button.addEventListener('click', () => invoke('shell_history', { action: button.dataset.history }));
-  }
-
-  const tip = document.getElementById('tip');
-  let tipTimer = 0;
-  for (const el of document.querySelectorAll('[data-tip]')) {
-    el.addEventListener('mouseenter', () => {
-      clearTimeout(tipTimer);
-      tipTimer = setTimeout(() => {
-        tip.textContent = el.dataset.tip;
-        const rect = el.getBoundingClientRect();
-        tip.style.left = `${Math.max(4, Math.min(rect.left, window.innerWidth - tip.offsetWidth - 4))}px`;
-        tip.style.top = `${rect.bottom + 6}px`;
-        tip.classList.add('show');
-      }, 500);
-    });
-    el.addEventListener('mouseleave', () => {
-      clearTimeout(tipTimer);
-      tip.classList.remove('show');
-    });
   }
 
   const EDGE = 5;
@@ -132,9 +280,16 @@
   tauri.event.listen('update-available', (event) => showUpdate(event.payload));
   tauri.event.listen('update-installing', () => { updateButton.classList.add('installing'); updateButton.dataset.tip = 'Updating...'; });
   tauri.event.listen('update-failed', () => { updateButton.hidden = true; updateButton.classList.remove('installing'); });
+  tauri.event.listen('tabs-state', (event) => applyTabs(event.payload));
+  tauri.event.listen('shell-look', (event) => applyLook(event.payload));
+  tauri.event.listen('menu-closed', () => {
+    if (!barHovered) leaveBar();
+  });
   tauri.event.listen('window-state', (event) => applyWindow(event.payload));
 
   invoke('shell_info').then((info) => {
+    applyLook(info.look);
+    applyTabs(info.tabs);
     applyContent(info.state);
     applyWindow(info);
     showUpdate(info.update);

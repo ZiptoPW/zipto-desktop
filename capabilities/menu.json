@@ -3,12 +3,14 @@
   "identifier": "zipto-menu",
   "description": "The settings popover under the title bar cog.",
   "webviews": [
-    "menu"
+    "menu-*"
   ],
   "permissions": [
     "core:event:default",
     "allow-menu-state",
     "allow-menu-action",
+    "allow-menu-color",
+    "allow-menu-radius",
     "allow-menu-close",
     "allow-menu-size",
     "allow-menu-stats"

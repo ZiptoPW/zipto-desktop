@@ -1,6 +1,6 @@
 [package]
 name = "zipto-desktop"
-version = "0.2.2"
+version = "0.3.0"
 edition = "2021"
 description = "Zipto desktop app: website and client in one window, with Discord Rich Presence"
 
@@ -9,7 +9,6 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 tauri = { version = "2", features = ["unstable", "tray-icon"] }
-tauri-plugin-opener = "2"
 tauri-plugin-single-instance = "2"
 tauri-plugin-window-state = "2"
 tauri-plugin-updater = "2"
@@ -25,6 +24,10 @@ windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_
 
 [target.'cfg(unix)'.dependencies]
 libc = "0.2"
+
+[target.'cfg(target_os = "linux")'.dependencies]
+webkit2gtk = { version = "3", features = ["v2_40"] }
+gtk = "0.19"
 
 [profile.release]
 opt-level = "s"

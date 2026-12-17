@@ -12,7 +12,6 @@
       <div class="separator"></div>
     </div>
     <button class="item" data-action="reload" data-icon="reload"><span>Reload</span><kbd>F5</kbd></button>
-    <button class="item" data-action="browser" data-icon="external"><span>Open in browser</span></button>
     <div class="item static" data-icon="zoom">
       <span>Zoom</span>
       <div class="stepper">
@@ -26,8 +25,36 @@
       <span>Discord status</span>
       <span class="switch" id="discord-switch"><span class="thumb"></span></span>
     </button>
+    <button class="item" data-action="start_fullscreen" data-icon="fullscreen" role="switch" id="fullscreen-row">
+      <span>Start in full screen</span>
+      <span class="switch" id="fullscreen-switch"><span class="thumb"></span></span>
+    </button>
     <div class="separator"></div>
-    <button class="item" data-action="cache" data-icon="trash"><span>Clear cache</span></button>
+    <button class="item" id="colors-toggle" data-icon="palette" aria-expanded="false"><span>Appearance</span><span class="chevron"></span></button>
+    <div class="look" id="colors" hidden>
+      <div class="look-label">Colours</div>
+      <div class="color-list">
+        <button class="color-row" data-color="bar"><span class="chip"></span><span class="color-name">Title bar</span><span class="color-hex"></span></button>
+        <button class="color-row" data-color="text"><span class="chip"></span><span class="color-name">Text and icons</span><span class="color-hex"></span></button>
+        <button class="color-row" data-color="accent"><span class="chip"></span><span class="color-name">Accent</span><span class="color-hex"></span></button>
+        <button class="color-row" data-color="border"><span class="chip"></span><span class="color-name">Border</span><span class="color-hex"></span></button>
+      </div>
+      <div class="picker" id="picker" hidden>
+        <div class="sv" id="sv"><span class="thumb-ring" id="sv-thumb"></span></div>
+        <div class="slider hue" id="hue"><span class="slider-thumb" id="hue-thumb"></span></div>
+        <div class="picker-row">
+          <span class="preview" id="preview"></span>
+          <input class="hex" id="hex" maxlength="7" spellcheck="false" placeholder="#1a1a1a">
+          <button class="mini" id="hex-clear">Site</button>
+        </div>
+      </div>
+      <div class="look-label split"><span>Corners</span><span class="look-value" id="radius-value">Zipto</span></div>
+      <div class="slider radius" id="radius"><span class="slider-fill" id="radius-fill"></span><span class="slider-thumb" id="radius-thumb"></span></div>
+      <div class="look-actions">
+        <button class="mini" id="radius-reset">Zipto corners</button>
+        <button class="mini" data-action="colors_reset">Site colours</button>
+      </div>
+    </div>
     <button class="item" id="stats-toggle" data-icon="activity" aria-expanded="false"><span>Stats</span><span class="chevron" id="stats-chevron"></span></button>
     <dl class="stats" id="stats" hidden>
       <dt>Memory</dt><dd id="stat-memory">-</dd>

@@ -26,6 +26,19 @@ pub fn toggle(app: &AppHandle) -> Result<bool, String> {
     Ok(next)
 }
 
+pub fn reveal(app: &AppHandle, show: bool) {
+    let fullscreen = app.get_window(layout::MAIN).is_some_and(|window| window.is_fullscreen().unwrap_or(false));
+    let show = fullscreen && (show || crate::menu::is_open(app));
+    if REVEALED.swap(show, Ordering::Relaxed) != show {
+        refresh(app);
+    }
+}
+
+#[tauri::command]
+pub fn shell_reveal(show: bool, app: AppHandle) {
+    reveal(&app, show);
+}
+
 #[cfg(windows)]
 pub fn hotkey(webview: &Webview, app: AppHandle) {
     use webview2_com::AcceleratorKeyPressedEventHandler;
@@ -56,46 +69,22 @@ pub fn hotkey(webview: &Webview, app: AppHandle) {
     });
 }
 
-#[cfg(not(windows))]
-pub fn hotkey(_webview: &Webview, _app: AppHandle) {}
+#[cfg(target_os = "linux")]
+pub fn hotkey(webview: &Webview, app: AppHandle) {
+    use gtk::gdk::keys::constants::F11;
+    use gtk::glib::Propagation;
+    use gtk::prelude::WidgetExt;
 
-#[cfg(windows)]
-pub fn watch_top_edge(app: AppHandle) {
-    use std::time::Duration;
-
-    const EDGE: f64 = 2.0;
-    const MARGIN: f64 = 24.0;
-
-    std::thread::spawn(move || loop {
-        std::thread::sleep(Duration::from_millis(100));
-        let Some(window) = app.get_window(layout::MAIN) else { return };
-        if !window.is_fullscreen().unwrap_or(false) {
-            if REVEALED.swap(false, Ordering::Relaxed) {
-                let app = app.clone();
-                let _ = app.clone().run_on_main_thread(move || refresh(&app));
+    let _ = webview.with_webview(move |platform| {
+        platform.inner().connect_key_press_event(move |_, event| {
+            if event.keyval() != F11 {
+                return Propagation::Proceed;
             }
-            continue;
-        }
-        let (Ok(cursor), Ok(origin), Ok(size), Ok(scale)) =
-            (window.cursor_position(), window.outer_position(), window.outer_size(), window.scale_factor())
-        else {
-            continue;
-        };
-        let x = cursor.x - f64::from(origin.x);
-        let y = (cursor.y - f64::from(origin.y)) / scale;
-        let inside = x >= 0.0 && x <= f64::from(size.width);
-        let show = if revealed() {
-            crate::menu::is_open(&app) || (inside && (0.0..=layout::TITLE_BAR + MARGIN).contains(&y))
-        } else {
-            inside && (0.0..=EDGE).contains(&y)
-        };
-        if show != revealed() {
-            REVEALED.store(show, Ordering::Relaxed);
-            let app = app.clone();
-            let _ = app.clone().run_on_main_thread(move || refresh(&app));
-        }
+            let _ = toggle(&app);
+            Propagation::Stop
+        });
     });
 }
 
-#[cfg(not(windows))]
-pub fn watch_top_edge(_app: AppHandle) {}
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn hotkey(_webview: &Webview, _app: AppHandle) {}

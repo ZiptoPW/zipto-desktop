@@ -1,8 +1,23 @@
 use tauri::{AppHandle, Webview};
 use url::Url;
 
-fn keep_in_frame(url: &Url, home: &Url) -> bool {
+const EMBED_HOSTS: &[&str] = &["challenges.cloudflare.com"];
+
+pub fn keeps_main(url: &Url, home: &Url) -> bool {
     crate::is_internal_scheme(url) || crate::stays_in_app(url, home)
+}
+
+fn keeps_frame(url: &Url, home: &Url) -> bool {
+    keeps_main(url, home) || url.host_str().is_some_and(|host| EMBED_HOSTS.contains(&host))
+}
+
+#[cfg(not(target_os = "linux"))]
+pub fn allow_main(app: &AppHandle, home: &Url, url: &Url) -> bool {
+    if keeps_main(url, home) {
+        return true;
+    }
+    crate::tabs::open_link(app, url.clone());
+    false
 }
 
 #[cfg(windows)]
@@ -35,10 +50,10 @@ mod imp {
                     let Ok(mut current) = current.lock() else { return Ok(()) };
                     let leaves_app = user.as_bool()
                         && current.as_ref().is_some_and(|page| crate::stays_in_app(page, &home))
-                        && !super::keep_in_frame(&url, &home);
+                        && !super::keeps_frame(&url, &home);
                     if leaves_app {
                         args.SetCancel(true)?;
-                        crate::open_outside(&app, &url);
+                        crate::tabs::open_link(&app, url);
                         return Ok(());
                     }
                     *current = Some(url);
@@ -81,7 +96,41 @@ pub fn guard(webview: &Webview, app: AppHandle, home: Url) {
     imp::guard(webview, app, home);
 }
 
-#[cfg(not(windows))]
-pub fn guard(_webview: &Webview, _app: AppHandle, _home: Url) {
-    let _ = keep_in_frame;
+#[cfg(target_os = "linux")]
+pub fn guard(webview: &Webview, app: AppHandle, home: Url) {
+    use webkit2gtk::glib::prelude::Cast;
+    use webkit2gtk::{
+        NavigationPolicyDecision, NavigationPolicyDecisionExt, PolicyDecisionExt, PolicyDecisionType,
+        ResponsePolicyDecision, ResponsePolicyDecisionExt, URIRequestExt, WebViewExt,
+    };
+
+    let _ = webview.with_webview(move |platform| {
+        platform.inner().connect_decide_policy(move |_, decision, kind| {
+            let blocked = match kind {
+                PolicyDecisionType::NavigationAction => decision
+                    .downcast_ref::<NavigationPolicyDecision>()
+                    .and_then(|decision| decision.navigation_action())
+                    .filter(|action| action.is_user_gesture())
+                    .and_then(|action| action.request())
+                    .and_then(|request| request.uri())
+                    .and_then(|uri| Url::parse(&uri).ok())
+                    .filter(|url| !keeps_frame(url, &home)),
+                PolicyDecisionType::Response => decision
+                    .downcast_ref::<ResponsePolicyDecision>()
+                    .filter(|decision| decision.is_main_frame_main_resource())
+                    .and_then(|decision| decision.request())
+                    .and_then(|request| request.uri())
+                    .and_then(|uri| Url::parse(&uri).ok())
+                    .filter(|url| !keeps_main(url, &home)),
+                _ => None,
+            };
+            let Some(url) = blocked else { return false };
+            decision.ignore();
+            crate::tabs::open_link(&app, url);
+            true
+        });
+    });
 }
+
+#[cfg(not(any(windows, target_os = "linux")))]
+pub fn guard(_webview: &Webview, _app: AppHandle, _home: Url) {}

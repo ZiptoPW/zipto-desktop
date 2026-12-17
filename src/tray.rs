@@ -1,15 +1,22 @@
-use tauri::menu::{Menu, MenuItem, PredefinedMenuItem};
+use tauri::menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager};
 
 use crate::layout;
 
+const SAFE: &str = "safe_rendering";
+
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
     let open = MenuItem::with_id(app, "open", "Open Zipto", true, None::<&str>)?;
     let hotel = MenuItem::with_id(app, "hotel", "Enter Hotel", true, None::<&str>)?;
     let separator = PredefinedMenuItem::separator(app)?;
+    let safe = CheckMenuItem::with_id(app, SAFE, "Compatibility rendering (restarts)", true, crate::menu::settings(app).safe_rendering, None::<&str>)?;
     let quit = MenuItem::with_id(app, "quit", "Quit", true, None::<&str>)?;
-    let menu = Menu::with_items(app, &[&open, &hotel, &separator, &quit])?;
+    let menu = if cfg!(target_os = "linux") {
+        Menu::with_items(app, &[&open, &hotel, &separator, &safe, &quit])?
+    } else {
+        Menu::with_items(app, &[&open, &hotel, &separator, &quit])?
+    };
 
     let mut builder = TrayIconBuilder::with_id("main")
         .tooltip("Zipto")
@@ -25,6 +32,10 @@ pub fn create(app: &AppHandle) -> tauri::Result<()> {
                         let _ = content.navigate(url);
                     }
                 }
+            }
+            SAFE => {
+                crate::menu::toggle_safe_rendering(app);
+                app.restart();
             }
             "quit" => app.exit(0),
             _ => {}
