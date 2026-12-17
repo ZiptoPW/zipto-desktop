@@ -7,7 +7,7 @@
   <style>
     html, body { margin: 0; width: 1280px; height: 640px; overflow: hidden; background: #0b0b0d; }
     .stage { position: relative; width: 1280px; height: 640px; background: url("../../installer/ui/top_banner.png") center 38% / cover no-repeat; }
-    .stage::after { content: ""; position: absolute; inset: 0; background: linear-gradient(90deg, rgba(11, 11, 13, 0.85) 0%, rgba(11, 11, 13, 0.6) 42%, rgba(11, 11, 13, 0.2) 100%), linear-gradient(0deg, rgba(11, 11, 13, 0.9), rgba(11, 11, 13, 0) 45%); }
+    .stage::after { content: ""; position: absolute; inset: 0; background: radial-gradient(ellipse at center, rgba(11, 11, 13, 0.35) 0%, rgba(11, 11, 13, 0.85) 100%), linear-gradient(0deg, rgba(11, 11, 13, 0.9), rgba(11, 11, 13, 0) 45%); }
     .intro { position: absolute; z-index: 1; left: 64px; top: 0; bottom: 0; width: 500px; display: flex; flex-direction: column; justify-content: center; gap: 22px; }
     .intro .logo { width: 298px; height: 100px; image-rendering: pixelated; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.5)); }
     .intro .tag { align-self: flex-start; padding: 6px 14px; font-family: "Pixelify Sans", sans-serif; font-size: 22px; letter-spacing: 0.04em; text-transform: uppercase; color: #fff; background: linear-gradient(180deg, var(--primary) 50%, var(--primary-dark) 50%); clip-path: var(--cut); text-shadow: 0 1px 2px rgba(0, 0, 0, 0.3); }
@@ -15,17 +15,13 @@
     .chips { display: flex; flex-wrap: wrap; gap: 10px; }
     .chip { padding: 8px 14px; font-size: 17px; color: #fff; background: rgba(0, 0, 0, 0.45); border: 1px solid var(--border); border-radius: 5px; }
     .chip.green { background: linear-gradient(180deg, var(--secondary) 50%, var(--secondary-dark) 50%); border-color: transparent; }
-    .window { position: absolute; z-index: 1; right: 40px; top: 100px; }
+    .window { position: absolute; z-index: 1; left: 50%; top: 50%; transform: translate(-50%, -50%) scale(1.25); }
     .window .setup { box-shadow: 0 30px 80px -10px rgba(0, 0, 0, 0.85), 0 0 0 1px rgba(255, 255, 255, 0.08); }
     .window .page[hidden] { display: flex; }
   </style>
 </head>
 <body>
   <div class="stage">
-    <div class="intro">
-      <img class="logo" src="../../installer/ui/logo.gif" alt="Zipto">
-      <span class="tag">Desktop</span>
-    </div>
     <div class="window">
       <div class="setup">
         <div class="banner">
