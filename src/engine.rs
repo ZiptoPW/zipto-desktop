@@ -63,8 +63,6 @@ mod imp {
     use tauri::webview::WebviewBuilder;
     use tauri::{AppHandle, Runtime, Webview, WebviewUrl};
 
-    pub fn prepare(_safe: bool) {}
-
     pub fn tune<R: Runtime>(_webview: &Webview<R>) {}
 
     pub fn share_shell(_app: &AppHandle, _shell: &Webview) {}
@@ -74,6 +72,7 @@ mod imp {
     }
 }
 
+#[cfg(target_os = "linux")]
 pub fn prepare(safe: bool) {
     imp::prepare(safe);
 }

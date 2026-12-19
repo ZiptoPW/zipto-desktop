@@ -32,6 +32,12 @@ struct Popover {
 
 pub struct MenuState(Mutex<Popover>);
 
+impl MenuState {
+    pub fn new() -> Self {
+        Self(Mutex::new(Popover::default()))
+    }
+}
+
 #[derive(Clone, Serialize)]
 pub struct MenuInfo {
     discord: bool,
@@ -74,7 +80,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    app.manage(MenuState(Mutex::new(Popover::default())));
     build(app)
 }
 

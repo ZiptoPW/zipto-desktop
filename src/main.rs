@@ -2,6 +2,7 @@
 
 mod autofill;
 mod browser_data;
+mod crash;
 mod discord_launch;
 mod engine;
 mod fullscreen;
@@ -337,13 +338,13 @@ pub fn show_main(app: &AppHandle) {
     }
 }
 
-#[cfg(target_os = "linux")]
 fn main() {
+    crash::install();
     #[cfg(target_os = "linux")]
     engine::prepare(settings::safe_rendering(IDENTIFIER));
     let home = site_url();
 
-    tauri::Builder::default()
+    let result = tauri::Builder::default()
         .plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| show_main(app)))
         .plugin(
             tauri_plugin_window_state::Builder::default()
@@ -356,6 +357,9 @@ fn main() {
         .manage(PendingJoin(Mutex::new(None)))
         .manage(stats::Stats::new())
         .manage(tabs::Tabs::new())
+        .manage(updater::Pending::new())
+        .manage(menu::MenuState::new())
+        .manage(tip::TipState::new())
         .invoke_handler(tauri::generate_handler![
             set_page,
             set_theme,
@@ -444,13 +448,19 @@ fn main() {
                 let _ = content.set_zoom(saved.zoom);
             }
 
-            tip::create(app.handle())?;
-            menu::create(app.handle())?;
+            if let Err(error) = tip::create(app.handle()) {
+                crash::note(&format!("tooltip window not created: {error}"));
+            }
+            if let Err(error) = menu::create(app.handle()) {
+                crash::note(&format!("settings menu not created: {error}"));
+            }
             if saved.start_fullscreen {
                 let _ = window.set_fullscreen(true);
             }
             layout::apply(&window);
-            tray::create(app.handle())?;
+            if let Err(error) = tray::create(app.handle()) {
+                crash::note(&format!("tray icon not created: {error}"));
+            }
             updater::start(app.handle());
             Ok(())
         })
@@ -465,6 +475,9 @@ fn main() {
                 emit_window_state(window.app_handle());
             }
         })
-        .run(tauri::generate_context!())
-        .expect("error while running Zipto");
+        .run(tauri::generate_context!());
+    if let Err(error) = result {
+        crash::report(&format!("Zipto could not open its window: {error}"));
+        std::process::exit(1);
+    }
 }

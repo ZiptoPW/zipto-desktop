@@ -10,12 +10,17 @@ const RETRY_AFTER_FAILURE: Duration = Duration::from_secs(60);
 
 pub struct Pending(Mutex<Option<Update>>);
 
+impl Pending {
+    pub fn new() -> Self {
+        Self(Mutex::new(None))
+    }
+}
+
 fn supported() -> bool {
     cfg!(windows) || std::env::var_os("APPIMAGE").is_some()
 }
 
 pub fn start(app: &AppHandle) {
-    app.manage(Pending(Mutex::new(None)));
     if !supported() || cfg!(debug_assertions) {
         return;
     }
@@ -28,7 +33,7 @@ fn watch(app: AppHandle, delay: Duration) {
         loop {
             if let Some(update) = tauri::async_runtime::block_on(check(&app)) {
                 let version = update.version.clone();
-                if let Ok(mut pending) = app.state::<Pending>().0.lock() {
+                if let Some(mut pending) = app.try_state::<Pending>().and_then(|p| p.inner().0.lock().ok()) {
                     *pending = Some(update);
                 }
                 let _ = app.emit("update-available", version);
@@ -44,13 +49,13 @@ async fn check(app: &AppHandle) -> Option<Update> {
 }
 
 pub fn version(app: &AppHandle) -> Option<String> {
-    let pending = app.state::<Pending>();
-    let pending = pending.0.lock().ok()?;
+    let pending = app.try_state::<Pending>()?;
+    let pending = pending.inner().0.lock().ok()?;
     pending.as_ref().map(|update| update.version.clone())
 }
 
 pub fn install(app: &AppHandle) {
-    let update = app.state::<Pending>().0.lock().ok().and_then(|mut pending| pending.take());
+    let update = app.try_state::<Pending>().and_then(|p| p.inner().0.lock().ok().and_then(|mut pending| pending.take()));
     let Some(update) = update else { return };
     let app = app.clone();
     let _ = app.emit("update-installing", update.version.clone());

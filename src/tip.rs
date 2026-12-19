@@ -15,6 +15,12 @@ const MAX_TEXT: usize = 160;
 
 pub struct TipState(Mutex<u32>);
 
+impl TipState {
+    pub fn new() -> Self {
+        Self(Mutex::new(0))
+    }
+}
+
 #[derive(Clone, Serialize)]
 struct TipInfo {
     text: String,
@@ -52,7 +58,6 @@ fn build(app: &AppHandle) -> tauri::Result<()> {
 }
 
 pub fn create(app: &AppHandle) -> tauri::Result<()> {
-    app.manage(TipState(Mutex::new(0)));
     build(app)
 }
 
