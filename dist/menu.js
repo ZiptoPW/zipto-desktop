@@ -289,30 +289,27 @@
   const statsToggle = document.getElementById('stats-toggle');
   const statsBlock = document.getElementById('stats');
   const statEls = {};
-  for (const key of ['memory', 'app', 'web', 'cpu', 'processes', 'uptime', 'webview', 'os']) statEls[key] = document.getElementById(`stat-${key}`);
+  for (const key of ['memory', 'cpu', 'gpu']) statEls[key] = document.getElementById(`stat-${key}`);
   let statsTimer = null;
 
   const mb = (value) => value >= 1024 ? `${(value / 1024).toFixed(2)} GB` : `${value.toFixed(0)} MB`;
-  const duration = (seconds) => {
-    const h = Math.floor(seconds / 3600);
-    const m = Math.floor((seconds % 3600) / 60);
-    const s = seconds % 60;
-    return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m ${s}s` : `${s}s`;
-  };
 
   const renderStats = (stats) => {
     if (!stats) return;
-    statEls.memory.textContent = mb(stats.app_mb + stats.web_mb);
-    statEls.app.textContent = mb(stats.app_mb);
-    statEls.web.textContent = mb(stats.web_mb);
+    statEls.memory.textContent = mb(stats.memory_mb);
     statEls.cpu.textContent = `${stats.cpu.toFixed(1)}%`;
-    statEls.processes.textContent = String(stats.processes);
-    statEls.uptime.textContent = duration(stats.uptime);
-    statEls.webview.textContent = stats.webview || '-';
-    statEls.os.textContent = stats.os || '-';
+    statEls.gpu.textContent = stats.gpu == null ? '-' : `${stats.gpu.toFixed(1)}%`;
   };
 
-  const pollStats = () => invoke('menu_stats').then(renderStats).catch(() => {});
+  let statsInFlight = false;
+  const pollStats = () => {
+    if (statsInFlight) return;
+    statsInFlight = true;
+    invoke('menu_stats')
+      .then(renderStats)
+      .catch(() => {})
+      .finally(() => { statsInFlight = false; });
+  };
   const stopStats = () => { clearInterval(statsTimer); statsTimer = null; };
   const startStats = () => {
     stopStats();

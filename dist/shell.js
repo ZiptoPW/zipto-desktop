@@ -63,18 +63,23 @@
   const renderTabs = () => {
     const open = tabs.tabs.length > 0;
     document.body.classList.toggle('has-tabs', open);
+    if (!open) {
+      if (strip.childElementCount > 0) strip.replaceChildren();
+      return;
+    }
     strip.replaceChildren();
-    if (!open) return;
     strip.appendChild(tabButton(null, pageTitle, tabs.active === null, false));
     for (const tab of tabs.tabs) strip.appendChild(tabButton(tab.id, tab.title, tabs.active === tab.id, tab.loading));
   };
 
   const applyContent = (state) => {
-    pageTitle = cleanTitle(state.title);
-    titleEl.textContent = pageTitle;
+    const nextTitle = cleanTitle(state.title);
+    const titleChanged = nextTitle !== pageTitle;
+    pageTitle = nextTitle;
+    if (titleChanged || titleEl.textContent !== pageTitle) titleEl.textContent = pageTitle;
     progress.classList.toggle('active', !!state.loading);
     for (const [key, value] of Object.entries(state.theme || {})) root.setProperty(`--${key}`, value);
-    renderTabs();
+    if (titleChanged && tabs.tabs.length > 0) renderTabs();
   };
 
   const applyLook = (look) => {
@@ -125,6 +130,7 @@
     leaveBar();
   });
 
+  let lastMaximized = null;
   const applyWindow = ({ fullscreen, revealed, maximized, framed }) => {
     if (body.contains('fullscreen') !== !!fullscreen) {
       barHovered = false;
@@ -135,9 +141,13 @@
     body.toggle('revealed', !!revealed);
     body.toggle('maximized', !!maximized);
     body.toggle('framed', !!framed);
-    setIcon(maximizeButton, maximized ? 'restore' : 'maximize');
-    maximizeButton.setAttribute('aria-label', maximized ? 'Restore' : 'Maximize');
-    maximizeButton.dataset.tip = maximized ? 'Restore' : 'Maximize';
+    const isMax = !!maximized;
+    if (isMax !== lastMaximized) {
+      lastMaximized = isMax;
+      setIcon(maximizeButton, isMax ? 'restore' : 'maximize');
+      maximizeButton.setAttribute('aria-label', isMax ? 'Restore' : 'Maximize');
+      maximizeButton.dataset.tip = isMax ? 'Restore' : 'Maximize';
+    }
   };
 
   const TIP_DELAY = 350;
@@ -247,9 +257,14 @@
     return null;
   };
 
+  let lastCursor = '';
   document.addEventListener('mousemove', (event) => {
     const edge = edgeAt(event.clientX, event.clientY);
-    document.documentElement.style.cursor = edge ? edge[1] : '';
+    const next = edge ? edge[1] : '';
+    if (next !== lastCursor) {
+      lastCursor = next;
+      document.documentElement.style.cursor = next;
+    }
   });
 
   document.addEventListener('mousedown', (event) => {

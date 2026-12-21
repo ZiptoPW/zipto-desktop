@@ -146,6 +146,7 @@ pub fn close(app: &AppHandle) {
     if let Some(menu) = current(app) {
         let _ = menu.hide();
     }
+    crate::stats::release(app);
     let _ = app.emit_to(EventTarget::webview(layout::SHELL), "menu-closed", ());
 }
 

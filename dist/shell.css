@@ -2,6 +2,7 @@
   font-family: "Quicksand";
   src: url("quicksand-bold.ttf") format("truetype");
   font-weight: 600 700;
+  font-display: swap;
 }
 
 :root {
@@ -343,18 +344,24 @@ body.has-tabs .strip {
   content: "";
   position: absolute;
   top: 0;
+  left: 0;
   bottom: 0;
   width: 30%;
   background: var(--bar-accent);
+  transform: translateX(-100%);
+}
+
+.progress.active::after {
   animation: slide 1.1s ease-in-out infinite;
+  will-change: transform;
 }
 
 @keyframes slide {
   from {
-    left: -30%;
+    transform: translateX(-100%);
   }
   to {
-    left: 100%;
+    transform: translateX(333.34%);
   }
 }
 

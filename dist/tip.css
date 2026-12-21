@@ -2,6 +2,7 @@
   font-family: "Quicksand";
   src: url("quicksand-bold.ttf") format("truetype");
   font-weight: 600 700;
+  font-display: swap;
 }
 
 :root {
