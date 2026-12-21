@@ -1,6 +1,6 @@
 [package]
 name = "zipto-desktop"
-version = "0.3.1"
+version = "1.0.0"
 edition = "2021"
 description = "Zipto desktop app: website and client in one window, with Discord Rich Presence"
 

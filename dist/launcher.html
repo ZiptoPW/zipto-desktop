@@ -1,0 +1,28 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Zipto</title>
+  <link rel="stylesheet" href="launcher.css">
+</head>
+<body>
+  <div class="banner" data-tauri-drag-region>
+    <img class="logo" src="logo.gif" alt="Zipto" width="90" height="30" draggable="false" data-tauri-drag-region>
+    <span class="tag" id="tag">Starting</span>
+  </div>
+  <div class="main" data-tauri-drag-region>
+    <div id="progress">
+      <div class="row"><span id="label">Checking for updates</span><span class="pct" id="pct"></span></div>
+      <div class="bar" id="bar"><i id="fill"></i></div>
+    </div>
+    <div class="msg" id="msg" hidden></div>
+    <div class="foot">
+      <span class="hint" id="hint">This takes a few seconds</span>
+      <span class="ver" id="ver"></span>
+      <button class="btn ghost" id="secondary" hidden></button>
+      <button class="btn primary" id="primary" hidden></button>
+    </div>
+  </div>
+  <script src="launcher.js"></script>
+</body>
+</html>

@@ -6,6 +6,7 @@ mod crash;
 mod discord_launch;
 mod engine;
 mod fullscreen;
+mod launcher;
 mod layout;
 mod menu;
 mod navigation;
@@ -32,7 +33,7 @@ use tauri::{
 
 use browser_data::Data;
 use settings::{Look, Settings};
-use tauri_plugin_window_state::StateFlags;
+use tauri_plugin_window_state::{StateFlags, WindowExt};
 use url::Url;
 
 const DEFAULT_URL: &str = "https://zipto.pw";
@@ -40,6 +41,7 @@ const DEFAULT_URL: &str = "https://zipto.pw";
 const IDENTIFIER: &str = "pw.zipto.desktop";
 const PENDING_JOIN_FOR: Duration = Duration::from_secs(600);
 const DEFAULT_DISCORD_CLIENT_ID: &str = "1582924140384493570";
+const SHELL_BACKGROUND: tauri::window::Color = tauri::window::Color(24, 24, 27, 255);
 const BRIDGE_JS: &str = include_str!("bridge.js");
 const DISCORD_LOGIN_PATHS: &[&str] = &["/oauth2/authorize", "/api/oauth2/authorize", "/login", "/register"];
 const ALLOWED_HOSTS: &[&str] = &["zipto.pw", "findretros.com"];
@@ -219,6 +221,7 @@ fn set_page(path: String, title: Option<String>, app: AppHandle, presence: State
     #[cfg(debug_assertions)]
     eprintln!("page: {path} ({title:?})");
     presence.send(Update::Page(path.clone()));
+    launcher::page_reported(&app);
     resume_join(&app, &path);
     update_content(&app, |s| {
         s.path = path;
@@ -331,6 +334,10 @@ fn shell_home(app: AppHandle, home: State<'_, Home>) -> Result<(), String> {
 }
 
 pub fn show_main(app: &AppHandle) {
+    if launcher::active(app) {
+        launcher::focus(app);
+        return;
+    }
     if let Some(window) = app.get_window(layout::MAIN) {
         let _ = window.show();
         let _ = window.unminimize();
@@ -349,6 +356,8 @@ fn main() {
         .plugin(
             tauri_plugin_window_state::Builder::default()
                 .with_state_flags(StateFlags::SIZE | StateFlags::POSITION | StateFlags::MAXIMIZED)
+                .with_denylist(&[launcher::LABEL])
+                .skip_initial_state(layout::MAIN)
                 .build(),
         )
         .plugin(tauri_plugin_updater::Builder::new().build())
@@ -360,6 +369,7 @@ fn main() {
         .manage(updater::Pending::new())
         .manage(menu::MenuState::new())
         .manage(tip::TipState::new())
+        .manage(launcher::Launch::new())
         .invoke_handler(tauri::generate_handler![
             set_page,
             set_theme,
@@ -383,7 +393,9 @@ fn main() {
             tip::shell_tip_hide,
             menu::menu_close,
             menu::menu_size,
-            stats::menu_stats
+            stats::menu_stats,
+            launcher::launcher_state,
+            launcher::launcher_action
         ])
         .setup(move |app| {
             let saved = settings::load(app.handle());
@@ -396,6 +408,7 @@ fn main() {
                 Box::new(move |secret| join_room(&join_handle, &secret)),
             ));
             app.manage(menu::AppSettings(Mutex::new(saved.clone())));
+            let launcher_failed = launcher::create(app.handle()).map_err(|error| crash::note(&format!("launcher window not created: {error}"))).is_err();
             let window = WindowBuilder::new(app, layout::MAIN)
                 .title("Zipto")
                 .inner_size(1280.0, 800.0)
@@ -403,11 +416,14 @@ fn main() {
                 .theme(Some(tauri::Theme::Dark))
                 .decorations(false)
                 .shadow(true)
+                .visible(false)
+                .background_color(SHELL_BACKGROUND)
                 .build()?;
+            let _ = window.restore_state(StateFlags::SIZE | StateFlags::POSITION);
             let size = window.inner_size()?.to_logical::<f64>(window.scale_factor()?);
 
             let shell = window.add_child(
-                engine::builder(layout::SHELL, WebviewUrl::App("index.html".into())),
+                engine::builder(layout::SHELL, WebviewUrl::App("index.html".into())).background_color(SHELL_BACKGROUND),
                 LogicalPosition::new(0.0, 0.0),
                 LogicalSize::new(size.width, size.height),
             )?;
@@ -417,6 +433,7 @@ fn main() {
             let window_handle = app.handle().clone();
             let window_home = home.clone();
             let content = engine::builder(layout::CONTENT, WebviewUrl::External(home.clone()))
+                .background_color(SHELL_BACKGROUND)
                 .initialization_script(BRIDGE_JS)
                 .on_new_window(move |url, _| {
                     if stays_in_app(&url, &window_home) {
@@ -430,6 +447,11 @@ fn main() {
                 })
                 .on_page_load(move |_, payload| {
                     let loading = matches!(payload.event(), PageLoadEvent::Started);
+                    if loading {
+                        launcher::page_started(&load_handle);
+                    } else {
+                        launcher::page_finished(&load_handle);
+                    }
                     update_content(&load_handle, |s| s.loading = loading);
                 });
             #[cfg(not(target_os = "linux"))]
@@ -454,17 +476,23 @@ fn main() {
             if let Err(error) = menu::create(app.handle()) {
                 crash::note(&format!("settings menu not created: {error}"));
             }
-            if saved.start_fullscreen {
-                let _ = window.set_fullscreen(true);
-            }
             layout::apply(&window);
             if let Err(error) = tray::create(app.handle()) {
                 crash::note(&format!("tray icon not created: {error}"));
             }
-            updater::start(app.handle());
+            updater::startup(app.handle());
+            if launcher_failed {
+                launcher::reveal(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
+            if window.label() == launcher::LABEL {
+                if matches!(event, WindowEvent::Destroyed) && launcher::active(window.app_handle()) {
+                    launcher::quit(window.app_handle());
+                }
+                return;
+            }
             if matches!(
                 event,
                 WindowEvent::Resized(_) | WindowEvent::ScaleFactorChanged { .. }

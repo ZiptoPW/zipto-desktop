@@ -6,6 +6,8 @@ Rust (Tauri v2) desktop app. One window loads https://zipto.pw, so the website a
 
 ## Layout
 
+At start a small launcher window (`dist/launcher.html`, `src/launcher.rs`) shows while the app checks for updates and the site loads. The main window stays hidden until zipto.pw has loaded, so there is no white flash, then opens in a window or full screen. If the site does not load, the launcher offers Try again; after 10 seconds it also offers Open anyway.
+
 The window holds two webviews:
 
 - `shell`: the bundled title bar and frame in `dist/` (window buttons, resize edges).
@@ -54,7 +56,7 @@ On Linux the app ships as an AppImage, a `.deb` and an `.rpm`.
 
 ## Updates
 
-The app checks `latest.json` on the newest GitHub release a few seconds after it starts, then every 6 hours. When there is a newer version, the settings gear gets a green dot and the menu shows "Update to x.y.z". Clicking it downloads the new setup, checks its signature, installs it and reopens Zipto. On Linux this works for the AppImage only; `.deb` and `.rpm` users update through their package manager.
+On start the launcher checks `latest.json` on the newest GitHub release, giving up after 4 seconds. When there is a newer version it downloads the new setup, checks its signature, installs it and reopens Zipto on its own, showing progress in the launcher. While the app is open it checks again every 30 minutes; a newer version then shows as an update button in the title bar, which installs it the same way. On Linux this works for the AppImage only; `.deb` and `.rpm` users update through their package manager.
 
 Updates are signed with a minisign key. The public key is in `tauri.conf.json`. The private key must be in the repository secret `TAURI_SIGNING_PRIVATE_KEY`; keep a backup of it, because a lost key means installed copies can never update again.
 
