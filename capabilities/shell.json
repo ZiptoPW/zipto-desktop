@@ -16,6 +16,7 @@
     "allow-shell-info",
     "allow-shell-home",
     "allow-shell-update",
+    "allow-shell-mute",
     "allow-shell-history",
     "allow-shell-settings-menu",
     "allow-shell-clear",

@@ -282,12 +282,16 @@ body.has-tabs .strip {
   background: var(--bar-bg);
 }
 
-#settings {
+#mute {
   margin-left: 4px;
 }
 
 #fullscreen {
   margin-right: 8px;
+}
+
+.tab.muted {
+  color: var(--bar-accent);
 }
 
 .caption {

@@ -168,6 +168,10 @@ pub fn toggle_safe_rendering(app: &AppHandle) -> bool {
     update(app, |s| s.safe_rendering = !s.safe_rendering).safe_rendering
 }
 
+pub fn toggle_muted(app: &AppHandle) -> bool {
+    update(app, |s| s.muted = !s.muted).muted
+}
+
 pub fn apply_zoom(app: &AppHandle, zoom: f64) {
     for label in std::iter::once(layout::CONTENT.to_string()).chain(crate::tabs::labels(app)) {
         if let Some(view) = app.get_webview(&label) {

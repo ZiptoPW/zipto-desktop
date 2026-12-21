@@ -3,6 +3,8 @@
   const invoke = tauri.core.invoke;
   const appWindow = tauri.window.getCurrentWindow();
 
+  const SPEAKER = '<path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z"/>';
+
   const icons = {
     back: '<path d="m15 18-6-6 6-6"/>',
     forward: '<path d="m9 18 6-6-6-6"/>',
@@ -11,6 +13,8 @@
     cookie: '<path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/><path d="M8.5 8.5v.01"/><path d="M16 15.5v.01"/><path d="M12 12v.01"/><path d="M11 17v.01"/><path d="M7 14v.01"/>',
     fullscreen: '<path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/>',
     settings: '<path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/>',
+    sound: SPEAKER + '<path d="M16 9a5 5 0 0 1 0 6"/><path d="M19.364 18.364a9 9 0 0 0 0-12.728"/>',
+    muted: SPEAKER + '<path d="m22 9-6 6"/><path d="m16 9 6 6"/>',
     update: '<path d="M12 3v12"/><path d="m7 10 5 5 5-5"/><path d="M5 21h14"/>',
     minimize: '<path d="M5 12h14"/>',
     maximize: '<rect x="5" y="5" width="14" height="14" rx="1.5"/>',
@@ -292,6 +296,13 @@
     updateButton.dataset.tip = 'Updating...';
     invoke('shell_update');
   });
+  const muteButton = document.getElementById('mute');
+  const applyMuted = (muted) => {
+    setIcon(muteButton, muted ? 'muted' : 'sound');
+    muteButton.classList.toggle('muted', !!muted);
+    muteButton.dataset.tip = muted ? 'Unmute sound' : 'Mute sound';
+  };
+  muteButton.addEventListener('click', () => invoke('shell_mute').then(applyMuted));
   tauri.event.listen('update-available', (event) => showUpdate(event.payload));
   tauri.event.listen('update-installing', () => { updateButton.classList.add('installing'); updateButton.dataset.tip = 'Updating...'; });
   tauri.event.listen('update-failed', () => { updateButton.hidden = true; updateButton.classList.remove('installing'); });
@@ -308,5 +319,6 @@
     applyContent(info.state);
     applyWindow(info);
     showUpdate(info.update);
+    applyMuted(info.muted);
   });
 })();

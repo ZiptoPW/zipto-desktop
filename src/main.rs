@@ -1,5 +1,6 @@
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
+mod audio;
 mod autofill;
 mod browser_data;
 mod crash;
@@ -82,6 +83,7 @@ struct ShellInfo {
     maximized: bool,
     framed: bool,
     update: Option<String>,
+    muted: bool,
     look: Look,
     tabs: tabs::TabsState,
 }
@@ -272,6 +274,7 @@ fn shell_info(app: AppHandle, content: State<'_, Content>) -> ShellInfo {
         maximized: flag(tauri::Window::is_maximized),
         framed: !flag(tauri::Window::is_fullscreen) && !flag(tauri::Window::is_maximized),
         update: updater::version(&app),
+        muted: menu::settings(&app).muted,
         look: menu::settings(&app).look(),
         tabs: tabs::state(&app),
     }
@@ -347,6 +350,7 @@ pub fn show_main(app: &AppHandle) {
 
 fn main() {
     crash::install();
+    crash::wait_before_retry();
     #[cfg(target_os = "linux")]
     engine::prepare(settings::safe_rendering(IDENTIFIER));
     let home = site_url();
@@ -395,9 +399,11 @@ fn main() {
             menu::menu_size,
             stats::menu_stats,
             launcher::launcher_state,
-            launcher::launcher_action
+            launcher::launcher_action,
+            audio::shell_mute
         ])
         .setup(move |app| {
+            engine::clear_orphans(app.handle());
             let saved = settings::load(app.handle());
             let client_id = discord_client_id();
             discord_launch::register(&client_id);
@@ -464,6 +470,9 @@ fn main() {
             let content = window.add_child(content, rect.position(), rect.size())?;
             engine::tune(&content);
             autofill::enable(&content);
+            if saved.muted {
+                audio::set_muted(&content, true);
+            }
             navigation::guard(&content, app.handle().clone(), home.clone());
             fullscreen::hotkey(&content, app.handle().clone());
             if (saved.zoom - 1.0).abs() > f64::EPSILON {

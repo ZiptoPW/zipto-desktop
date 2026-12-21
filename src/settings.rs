@@ -59,6 +59,7 @@ pub struct Settings {
     pub colors: Colors,
     pub radius: Option<u8>,
     pub safe_rendering: bool,
+    pub muted: bool,
 }
 
 #[derive(Clone, Serialize)]
@@ -75,7 +76,7 @@ impl Settings {
 
 impl Default for Settings {
     fn default() -> Self {
-        Self { discord_presence: true, zoom: 1.0, start_fullscreen: false, colors: Colors::default(), radius: None, safe_rendering: false }
+        Self { discord_presence: true, zoom: 1.0, start_fullscreen: false, colors: Colors::default(), radius: None, safe_rendering: false, muted: false }
     }
 }
 

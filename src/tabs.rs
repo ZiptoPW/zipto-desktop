@@ -181,7 +181,11 @@ fn build(app: &AppHandle, id: u32, url: Url) -> tauri::Result<()> {
         });
     let view = window.add_child(builder, rect.position(), rect.size())?;
     crate::engine::tune(&view);
-    let zoom = crate::menu::settings(app).zoom;
+    let settings = crate::menu::settings(app);
+    if settings.muted {
+        crate::audio::set_muted(&view, true);
+    }
+    let zoom = settings.zoom;
     if (zoom - 1.0).abs() > f64::EPSILON {
         let _ = view.set_zoom(zoom);
     }

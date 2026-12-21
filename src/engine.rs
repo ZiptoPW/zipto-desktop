@@ -88,3 +88,72 @@ pub fn share_shell(app: &AppHandle, shell: &Webview) {
 pub fn bundled(app: &AppHandle, label: String, url: WebviewUrl) -> WebviewBuilder<tauri::Wry> {
     imp::bundled(app, label, url)
 }
+
+#[cfg(windows)]
+pub fn clear_orphans(app: &AppHandle) {
+    use sysinfo::{Pid, ProcessRefreshKind, ProcessesToUpdate, System, UpdateKind};
+    use tauri::Manager;
+
+    let Ok(dir) = app.path().app_local_data_dir() else { return };
+    let dir = dir.to_string_lossy().to_lowercase();
+    let Ok(mut system) = System::new() else { return };
+    system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing());
+    let pids: Vec<Pid> = system
+        .processes()
+        .iter()
+        .filter(|(_, process)| process.name().eq_ignore_ascii_case("msedgewebview2.exe"))
+        .map(|(pid, _)| *pid)
+        .collect();
+    if pids.is_empty() {
+        return;
+    }
+    system.refresh_processes_specifics(
+        ProcessesToUpdate::Some(&pids),
+        false,
+        ProcessRefreshKind::nothing().with_cmd(UpdateKind::Always),
+    );
+    let mut closing = Vec::new();
+    for pid in &pids {
+        let Some(process) = system.process(*pid) else { continue };
+        let ours = process.cmd().iter().any(|arg| {
+            let arg = arg.to_string_lossy().to_lowercase();
+            arg.starts_with("--user-data-dir=") && arg.contains(&dir)
+        });
+        if ours {
+            if let Some(handle) = terminate(pid.as_u32()) {
+                closing.push(handle);
+            }
+        }
+    }
+    if closing.is_empty() {
+        return;
+    }
+    crate::crash::note("closed WebView2 processes left over from an earlier run");
+    for handle in closing {
+        unsafe {
+            windows_sys::Win32::System::Threading::WaitForSingleObject(handle, 3000);
+            windows_sys::Win32::Foundation::CloseHandle(handle);
+        }
+    }
+}
+
+#[cfg(windows)]
+fn terminate(pid: u32) -> Option<windows_sys::Win32::Foundation::HANDLE> {
+    use windows_sys::Win32::Foundation::CloseHandle;
+    use windows_sys::Win32::System::Threading::{OpenProcess, TerminateProcess, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE};
+
+    unsafe {
+        let handle = OpenProcess(PROCESS_TERMINATE | PROCESS_SYNCHRONIZE, 0, pid);
+        if handle.is_null() {
+            return None;
+        }
+        if TerminateProcess(handle, 1) == 0 {
+            CloseHandle(handle);
+            return None;
+        }
+        Some(handle)
+    }
+}
+
+#[cfg(not(windows))]
+pub fn clear_orphans(_app: &AppHandle) {}

@@ -2,6 +2,10 @@ use std::io::Write;
 use std::path::PathBuf;
 
 const LOG_NAME: &str = "zipto-crash.log";
+const RETRY_ARG: &str = "--zipto-retry=";
+const MAX_RETRIES: u32 = 3;
+const RETRY_WAIT_MS: u64 = 1500;
+const WEBVIEW_BUSY: &str = "0x800700AA";
 
 fn log_path() -> PathBuf {
     let base = std::env::var_os("LOCALAPPDATA")
@@ -60,6 +64,29 @@ pub fn note(message: &str) {
     write_log(message);
 }
 
+fn retries() -> u32 {
+    std::env::args()
+        .find_map(|arg| arg.strip_prefix(RETRY_ARG).and_then(|n| n.parse().ok()))
+        .unwrap_or(0)
+}
+
+pub fn wait_before_retry() {
+    let retries = retries();
+    if retries > 0 {
+        std::thread::sleep(std::time::Duration::from_millis(RETRY_WAIT_MS * u64::from(retries)));
+    }
+}
+
+fn relaunch(next: u32) -> bool {
+    let Ok(exe) = std::env::current_exe() else { return false };
+    let args: Vec<String> = std::env::args()
+        .skip(1)
+        .filter(|arg| !arg.starts_with(RETRY_ARG))
+        .chain(std::iter::once(format!("{RETRY_ARG}{next}")))
+        .collect();
+    std::process::Command::new(exe).args(args).spawn().is_ok()
+}
+
 pub fn install() {
     std::panic::set_hook(Box::new(|info| {
         let reason = info
@@ -72,6 +99,11 @@ pub fn install() {
             .location()
             .map(|l| format!(" at {}:{}", l.file(), l.line()))
             .unwrap_or_default();
+        let retries = retries();
+        if reason.contains(WEBVIEW_BUSY) && retries < MAX_RETRIES && relaunch(retries + 1) {
+            note(&format!("web view busy, starting again (try {})", retries + 1));
+            std::process::exit(0);
+        }
         report(&format!("Zipto hit an error and has to close: {reason}{place}"));
     }));
 }
